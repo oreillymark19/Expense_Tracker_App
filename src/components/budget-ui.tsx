@@ -198,11 +198,11 @@ export function ProgressBar({ value, color, thin }: { value: number; color: stri
 }
 
 const MODE_ORDER: ExpenseMode[] = ['daily', 'spread', 'excluded'];
-const MODE_LABEL: Record<ExpenseMode, string> = { daily: 'Counted', spread: 'Spread', excluded: 'Not counted' };
+const MODE_LABEL: Record<ExpenseMode, string> = { daily: 'Daily', spread: 'Spread', excluded: 'Excluded' };
 
 /**
  * A list row with a trailing remove button and, optionally, a chip that cycles an expense through
- * counted → spread over the period → not counted.
+ * daily → spread over the period → excluded.
  */
 export function ItemRow({
   title,

@@ -79,7 +79,7 @@ export default function RewardsScreen() {
         <Row label="To investments" value={formatMoney(savings.periodInvested)} />
         <Row label="To goals" value={formatMoney(savings.periodGoals)} />
         <ThemedText type="small" themeColor="textSecondary">
-          Each finished day adds its even share of the period&apos;s spending money minus what you spent.
+          Each finished day adds its standard budget, its even share of the period&apos;s discretionary money, minus what you spent.
           Spending more than that takes money back out, half from investments and half from goals.
           Money rolled over from earlier days was already saved, so it isn&apos;t counted twice. These
           start again from $0 each pay period; money already in your goals stays there.

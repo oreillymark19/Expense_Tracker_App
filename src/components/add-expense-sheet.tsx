@@ -53,7 +53,7 @@ export function AddExpenseSheet({
   const modeHelp: Record<ExpenseMode, string> = {
     daily: "Comes out of this day's budget.",
     spread: `Added to this period's fixed expenses and split evenly over the ${spreadDays} ${spreadDays === 1 ? 'day' : 'days'} from its date to the end of the period${perDay}.`,
-    excluded: "For big one-off purchases. It's still listed but won't affect your budget.",
+    excluded: "For big one-off purchases, like a flight. It's still listed but never counts toward your budget or savings.",
   };
 
   const close = () => {
@@ -166,9 +166,9 @@ export function AddExpenseSheet({
               value={mode}
               onChange={setMode}
               options={[
-                { value: 'daily', label: 'That day' },
+                { value: 'daily', label: 'Daily' },
                 { value: 'spread', label: 'Whole period' },
-                { value: 'excluded', label: 'Not counted' },
+                { value: 'excluded', label: 'Excluded' },
               ]}
             />
             <ThemedText type="small" themeColor="textSecondary">

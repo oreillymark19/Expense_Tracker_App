@@ -351,7 +351,7 @@ function GoalRow({
       detail = pct;
       warning =
         maxPerDay <= 0
-          ? 'Unreachable: there is no spending money left over to save, so this goal can’t grow.'
+          ? 'Unreachable: there is no discretionary money left over to save, so this goal can’t grow.'
           : `Unreachable by ${by}: it needs ${formatMoney(perDayNeeded ?? 0)}/day, but at its current share it can get at most ${formatMoney(maxPerDay)}/day even if you spend nothing. Raise its share, lower the target or move the date.`;
       break;
     default:

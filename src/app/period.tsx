@@ -70,7 +70,7 @@ export default function PayPeriodScreen() {
 
       <Card title="Summary">
         {isCurrent && <Row label="Days left (incl. today)" value={String(summary.daysRemaining)} />}
-        <Row label="Spending money for period" value={formatMoney(discretionary)} />
+        <Row label="Discretionary for period" value={formatMoney(discretionary)} />
         <Row label="Spent" value={formatMoney(spent)} />
         <Row
           label={isCurrent ? 'Remaining' : 'Left over'}
@@ -92,7 +92,7 @@ export default function PayPeriodScreen() {
           />
         )}
         {spread > 0 && <Row label="Spread over period (included above)" value={formatMoney(spread)} />}
-        {notCounted > 0 && <Row label="Not counted (one-off purchases)" value={formatMoney(notCounted)} />}
+        {notCounted > 0 && <Row label="Excluded" value={formatMoney(notCounted)} />}
       </Card>
 
       {shownDays.length === 0 && (
@@ -135,7 +135,7 @@ function DayCard({
   const weekday = parseISODate(day.date).toLocaleDateString(undefined, { weekday: 'short' });
   const status = {
     saved: { text: '✓ Under budget', color: theme.positive },
-    over: { text: `Over by ${formatMoney(day.spent - day.allowance)}`, color: theme.negative },
+    over: { text: `Over budget by ${formatMoney(day.spent - day.allowance)}`, color: theme.negative },
     today: { text: 'In progress', color: theme.textSecondary },
     untracked: { text: 'Before tracking', color: theme.textSecondary },
     future: { text: '', color: theme.textSecondary },

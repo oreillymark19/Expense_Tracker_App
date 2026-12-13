@@ -168,7 +168,7 @@ The app also uses several names for the same thing ("pay period" and "month", "s
 ### Wording
 
 - Tabs: "Month" replaces "Pay Period" in both tab definitions (native and web).
-- Month tab title "Month", subtitle "Current month" or "Past month". Summary rows say "Discretionary for month", "Excluded (not counted)" instead of "Not counted (one-off purchases)", and the spread row is replaced by variable expense progress.
+- Month tab title "Month", subtitle "Current month" or "Past month". Summary rows say "Discretionary for month", "Excluded" instead of "Not counted (one-off purchases)", and the spread row is replaced by variable expense progress.
 - Budget tab summary rows: Income, Fixed expenses, Variable expenses, Discretionary.
 - Rewards: "This month".
 - Day statuses are shown as "Under budget" and "Over budget". "Saved" is not used for a day's status anywhere in the UI.

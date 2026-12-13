@@ -20,7 +20,7 @@ export default function BudgetScreen() {
     <Screen title="Budget" subtitle="Income and fixed expenses that set your daily budget">
       <Card title="Pay period">
         <ThemedText type="small" themeColor="textSecondary">
-          Your spending money is averaged across each month. Money you don&apos;t spend one day
+          Your discretionary money is averaged across each month. Money you don&apos;t spend one day
           is spread across the remaining days of the month.
         </ThemedText>
         <MonthStartDay value={settings.monthStartDay} onChange={(monthStartDay) => updateSettings({ monthStartDay })} />
@@ -60,7 +60,7 @@ export default function BudgetScreen() {
           <Row label="Spread expenses this period" value={`− ${formatMoney(summary.spread)}`} />
         )}
         <Row
-          label="Spending money"
+          label="Discretionary"
           value={formatMoney(summary.discretionary)}
           valueColor={summary.discretionary < 0 ? theme.negative : theme.positive}
         />

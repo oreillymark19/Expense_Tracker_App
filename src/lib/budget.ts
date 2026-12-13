@@ -1,6 +1,9 @@
 import { addDays, daysBetween, endOfMonth, startOfMonth, type ISODate } from './dates';
 
-/** A recurring income or fixed expense. `amount` is per month. */
+/**
+ * A recurring income, fixed expense or variable expense. `amount` is per month (for a variable
+ * expense, its estimate).
+ */
 export type LineItem = {
   id: string;
   name: string;
@@ -76,6 +79,8 @@ export type ShareSnapshot = { from: ISODate; shares: Record<string, number> };
 export type RecurringLists = {
   incomes: LineItem[];
   fixedExpenses: LineItem[];
+  /** Costs certain to happen each month but varying in amount, budgeted by a monthly estimate. */
+  variableExpenses: LineItem[];
 };
 
 /**
@@ -86,9 +91,9 @@ export type RecurringSnapshot = RecurringLists & { from: ISODate };
 
 export type BudgetData = {
   /**
-   * Income and fixed expenses by month, oldest first, at most one per month. A change applies to
-   * the whole current month and later ones, so finished months keep their own amounts (ADR-0001).
-   * Change them only through `updateRecurring`.
+   * Income, fixed expenses and variable expenses by month, oldest first, at most one per month.
+   * A change applies to the whole current month and later ones, so finished months keep their own
+   * amounts (ADR-0001). Change them only through `updateRecurring`.
    */
   recurring: RecurringSnapshot[];
   expenses: Expense[];
@@ -120,7 +125,7 @@ export function emptyBudgetData(startedOn: ISODate): BudgetData {
   };
 }
 
-const NO_RECURRING: RecurringLists = { incomes: [], fixedExpenses: [] };
+const NO_RECURRING: RecurringLists = { incomes: [], fixedExpenses: [], variableExpenses: [] };
 
 /**
  * The recurring lists in effect for the month containing `date`: the latest snapshot from on or
@@ -144,8 +149,8 @@ export function updateRecurring(
   change: (lists: RecurringLists) => RecurringLists,
 ): BudgetData {
   const from = startOfMonth(today);
-  const { incomes, fixedExpenses } = change(recurringFor(data, today));
-  const recurring = [...data.recurring.filter((s) => s.from !== from), { from, incomes, fixedExpenses }];
+  const lists = change(recurringFor(data, today));
+  const recurring = [...data.recurring.filter((s) => s.from !== from), { ...lists, from }];
   return { ...data, recurring: recurring.sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0)) };
 }
 
@@ -164,9 +169,11 @@ export type BudgetSummary = {
   income: number;
   /** Fixed expenses for the period (prorated in the month tracking started), plus spread expenses in the period. */
   fixed: number;
+  /** Variable expense estimates for the period (prorated in the month tracking started). */
+  variable: number;
   /** The part of `fixed` that comes from spread expenses in the period. */
   spread: number;
-  /** Income minus fixed expenses: what is available for day-to-day spending. */
+  /** Income minus fixed expenses and variable expense estimates: what is available for day-to-day spending. */
   discretionary: number;
   /** Even daily split of `discretionary` across the period's counted days. */
   baselineDaily: number;
@@ -212,30 +219,34 @@ const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 const inPeriod = (e: Expense, period: Period) => e.date >= period.start && e.date <= period.end;
 
 /**
- * Income, fixed expenses and what's left for spending in one period. Spread expenses dated inside
- * `period` are added to `fixed`.
+ * Income, fixed expenses, variable expense estimates and what's left for spending in one period.
+ * Spread expenses dated inside `period` are added to `fixed`.
  *
- * Income and fixed expenses are the month's own (`recurringFor`). In the period where tracking
- * started (`data.startedOn` after its first day), they are prorated to the days from `startedOn`
- * to the period's end, and only those days (`activeStart` onward) get a budget. Periods before `startedOn` get nothing.
+ * All three are the month's own (`recurringFor`). In the period where tracking started
+ * (`data.startedOn` after its first day), they are prorated to the days from `startedOn` to the
+ * period's end, and only those days (`activeStart` onward) get a budget. Periods before
+ * `startedOn` get nothing.
  */
 export function periodTotals(data: BudgetData, period: Period) {
   const activeStart = data.startedOn > period.start ? data.startedOn : period.start;
   const activeDays = Math.max(daysBetween(activeStart, period.end) + 1, 0);
   const share = activeDays / period.totalDays;
-  const { incomes, fixedExpenses } = recurringFor(data, period.start);
+  const { incomes, fixedExpenses, variableExpenses } = recurringFor(data, period.start);
   const monthlyIncome = sum(incomes.map((i) => i.amount));
   const monthlyFixed = sum(fixedExpenses.map((i) => i.amount));
+  const monthlyVariable = sum(variableExpenses.map((i) => i.amount));
   const income = monthlyIncome * share;
   const spread = sum(
     data.expenses.filter((e) => expenseMode(e) === 'spread' && inPeriod(e, period)).map((e) => e.amount),
   );
   const fixed = monthlyFixed * share + spread;
+  const variable = monthlyVariable * share;
   return {
     income,
     fixed,
     spread,
-    discretionary: income - fixed,
+    variable,
+    discretionary: income - fixed - variable,
     activeStart,
     activeDays,
     /** True when only part of the period counts (the month tracking started). */
@@ -252,7 +263,7 @@ function countedIn(data: BudgetData, period: Period): Expense[] {
 
 export function computeBudget(data: BudgetData, today: ISODate): BudgetSummary {
   const period = getPeriod(today);
-  const { income, fixed, spread, discretionary, activeDays } = periodTotals(data, period);
+  const { income, fixed, variable, spread, discretionary, activeDays } = periodTotals(data, period);
 
   const counted = countedIn(data, period);
   const spentBeforeToday = sum(counted.filter((e) => e.date < today).map((e) => e.amount));
@@ -270,6 +281,7 @@ export function computeBudget(data: BudgetData, today: ISODate): BudgetSummary {
     activeDays,
     income,
     fixed,
+    variable,
     spread,
     discretionary,
     baselineDaily: activeDays > 0 ? discretionary / activeDays : 0,

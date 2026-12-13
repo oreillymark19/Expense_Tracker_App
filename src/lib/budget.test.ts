@@ -84,6 +84,37 @@ describe('current-month summary', () => {
   });
 });
 
+describe('variable expenses', () => {
+  // $400 groceries + $200 gas: $4,000 − $1,000 − $600 = $2,400 over 30 days, $80 a day.
+  const estimates = [
+    { id: 'groceries', name: 'Groceries', amount: 400 },
+    { id: 'gas', name: 'Gas', amount: 200 },
+  ];
+
+  it('takes variable expense estimates out of discretionary money', () => {
+    const summary = computeBudget(june({ variableExpenses: estimates }), '2026-06-01');
+
+    expect(summary.variable).toBe(600);
+    expect(summary.discretionary).toBe(2400);
+    expect(summary.standardToday).toBe(80);
+  });
+
+  it('gives every tracked day of the month the same standard budget', () => {
+    const days = dailyBreakdown(june({ variableExpenses: estimates }), getPeriod('2026-06-01'), '2026-06-10');
+
+    expect(days.map((d) => d.baseline)).toEqual(Array(30).fill(80));
+  });
+
+  it('prorates estimates in the first month', () => {
+    // Tracking from June 16, 15 of 30 days: $2,000 − $500 − $300 = $1,200, still $80 a day.
+    const summary = computeBudget(june({ variableExpenses: estimates, startedOn: '2026-06-16' }), '2026-06-16');
+
+    expect(summary.variable).toBe(300);
+    expect(summary.discretionary).toBe(1200);
+    expect(summary.standardToday).toBe(80);
+  });
+});
+
 describe('day-by-day breakdown', () => {
   const month = { start: '2026-06-01', end: '2026-06-30', totalDays: 30 };
   const day = (days: ReturnType<typeof dailyBreakdown>, date: ISODate) => days.find((d) => d.date === date)!;

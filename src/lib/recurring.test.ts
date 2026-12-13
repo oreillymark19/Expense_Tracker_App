@@ -18,8 +18,8 @@ describe('recurring amounts recorded per month', () => {
   // $3,410 over July's 31 days, $110 a day. Nothing is spent.
   const raise = june({
     recurring: [
-      { from: '2026-06-01', incomes: [pay(4000)], fixedExpenses: [rent] },
-      { from: '2026-07-01', incomes: [pay(4410)], fixedExpenses: [rent] },
+      { from: '2026-06-01', incomes: [pay(4000)], fixedExpenses: [rent], variableExpenses: [] },
+      { from: '2026-07-01', incomes: [pay(4410)], fixedExpenses: [rent], variableExpenses: [] },
     ],
   });
 
@@ -72,8 +72,22 @@ describe('recurring amounts recorded per month', () => {
     // July adds a $210 gym: $4,000 − $1,210 = $2,790 over 31 days, $90 a day. June stays at $100.
     const data = june({
       recurring: [
-        { from: '2026-06-01', incomes: [pay(4000)], fixedExpenses: [rent] },
-        { from: '2026-07-01', incomes: [pay(4000)], fixedExpenses: [rent, { ...gym, amount: 210 }] },
+        { from: '2026-06-01', incomes: [pay(4000)], fixedExpenses: [rent], variableExpenses: [] },
+        { from: '2026-07-01', incomes: [pay(4000)], fixedExpenses: [rent, { ...gym, amount: 210 }], variableExpenses: [] },
+      ],
+    });
+
+    expect(juneDays(data, '2026-07-10')[0].baseline).toBe(100);
+    expect(computeBudget(data, '2026-07-10').standardToday).toBe(90);
+  });
+
+  it("doesn't apply a variable expense estimate added this month to last month", () => {
+    // July adds $210 of groceries: $4,000 − $1,000 − $210 = $2,790 over 31 days, $90 a day.
+    const groceries: LineItem = { id: 'groceries', name: 'Groceries', amount: 210 };
+    const data = june({
+      recurring: [
+        { from: '2026-06-01', incomes: [pay(4000)], fixedExpenses: [rent], variableExpenses: [] },
+        { from: '2026-07-01', incomes: [pay(4000)], fixedExpenses: [rent], variableExpenses: [groceries] },
       ],
     });
 
@@ -85,8 +99,8 @@ describe('recurring amounts recorded per month', () => {
     // June had a $300 gym: $4,000 − $1,300 = $2,700 over 30 days, $90 a day. July drops it.
     const data = june({
       recurring: [
-        { from: '2026-06-01', incomes: [pay(4000)], fixedExpenses: [rent, gym] },
-        { from: '2026-07-01', incomes: [pay(4000)], fixedExpenses: [rent] },
+        { from: '2026-06-01', incomes: [pay(4000)], fixedExpenses: [rent, gym], variableExpenses: [] },
+        { from: '2026-07-01', incomes: [pay(4000)], fixedExpenses: [rent], variableExpenses: [] },
       ],
     });
 

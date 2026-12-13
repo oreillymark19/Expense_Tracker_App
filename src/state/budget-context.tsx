@@ -21,7 +21,7 @@ import { evenShares, rescaleShares } from '@/lib/savings';
 import { loadString, saveString } from '@/lib/storage';
 
 /** Data saved by earlier formats (under older keys) is ignored; there is no migration. */
-const STORAGE_KEY = 'budget-data-v4';
+const STORAGE_KEY = 'budget-data-v5';
 /** Developer tools only: days added to the real date. Ignored outside development builds. */
 const DAY_OFFSET_KEY = 'dev-day-offset-v1';
 
@@ -45,7 +45,7 @@ function loadDayOffset(): number {
 type BudgetContextValue = {
   data: BudgetData;
   summary: BudgetSummary;
-  /** The current month's income and fixed expenses (what the Budget tab edits). */
+  /** The current month's income, fixed and variable expenses (what the Budget tab edits). */
   recurring: RecurringLists;
   /** The app's current date: the real date, shifted by `dayOffset` in development. */
   today: string;
@@ -116,7 +116,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
   }, []);
 
   /**
-   * The one update path for income and fixed expenses: the change applies to the whole current
+   * The one update path for income, fixed and variable expenses: the change applies to the whole current
    * month and every later month, and earlier months keep their own lists (ADR-0001).
    */
   const updateLists = (change: (lists: RecurringLists) => RecurringLists) =>
@@ -218,8 +218,8 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
   return <BudgetContext value={value}>{children}</BudgetContext>;
 }
 
-function hasRecurring({ incomes, fixedExpenses }: RecurringLists): boolean {
-  return incomes.length > 0 || fixedExpenses.length > 0;
+function hasRecurring(lists: RecurringLists): boolean {
+  return Object.values(lists).some((items) => items.length > 0);
 }
 
 function sharesById(goals: Goal[]): Record<string, number> {

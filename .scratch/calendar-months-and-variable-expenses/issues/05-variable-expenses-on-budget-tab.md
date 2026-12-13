@@ -8,9 +8,9 @@ Part of the spec: `.scratch/calendar-months-and-variable-expenses/spec.md` (Vari
 
 **Status:** ready-for-agent
 
-- [ ] Variable expenses (name + estimated monthly amount) can be added, edited and deleted on the Budget tab, shown separately from fixed expenses.
-- [ ] They are part of the month snapshots and go through the same update path as income and fixed expenses.
-- [ ] Discretionary = income − fixed expenses − variable expense estimates, each prorated in the first month.
-- [ ] Adding the first income, fixed expense or variable expense while all three lists and the expenses are empty moves the tracking start to today.
-- [ ] Tests: discretionary and standard budget with estimates; standard budget equal on every tracked day; first-month proration of estimates; an estimate added this month doesn't affect last month.
-- [ ] `npm test`, `npx tsc --noEmit` and `npx expo lint` pass.
+- [x] Variable expenses (name + estimated monthly amount) can be added, edited and deleted on the Budget tab, shown separately from fixed expenses.
+- [x] They are part of the month snapshots and go through the same update path as income and fixed expenses.
+- [x] Discretionary = income − fixed expenses − variable expense estimates, each prorated in the first month.
+- [x] Adding the first income, fixed expense or variable expense while all three lists and the expenses are empty moves the tracking start to today.
+- [x] Tests: discretionary and standard budget with estimates; standard budget equal on every tracked day; first-month proration of estimates; an estimate added this month doesn't affect last month.
+- [x] `npm test`, `npx tsc --noEmit` and `npx expo lint` pass.

@@ -1,6 +1,6 @@
 # Daily Budget
 
-A personal expense tracker that turns each month's income and fixed expenses into how much can be spent today, and sends unspent money to investments and savings goals.
+A personal expense tracker that turns each month's income, fixed expenses and variable expense estimates into how much can be spent today, and sends unspent money to investments and savings goals.
 
 ## Budgeting
 

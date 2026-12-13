@@ -1,15 +1,20 @@
-import { emptyBudgetData, type BudgetData, type Expense, type Goal, type LineItem } from './budget';
+import { emptyBudgetData, type BudgetData, type Expense, type Goal, type RecurringLists } from './budget';
 import type { ISODate } from './dates';
 
-type FixtureOverrides = Partial<BudgetData> & { incomes?: LineItem[]; fixedExpenses?: LineItem[] };
+type FixtureOverrides = Partial<BudgetData> & Partial<RecurringLists>;
 
 /**
  * A month that is easy to work out by hand: June 2026 has 30 days, $4,000 income − $1,000 fixed
  * expenses = $3,000 discretionary, so a $100 standard budget each day. Tracking starts June 1.
- * `incomes` / `fixedExpenses` replace the lists of its single month snapshot (from June 1, so it
- * also applies to every other month).
+ * `incomes` / `fixedExpenses` / `variableExpenses` (none by default) replace the lists of its
+ * single month snapshot (from June 1, so it also applies to every other month).
  */
-export function juneAt100PerDay({ incomes, fixedExpenses, ...overrides }: FixtureOverrides = {}): BudgetData {
+export function juneAt100PerDay({
+  incomes,
+  fixedExpenses,
+  variableExpenses,
+  ...overrides
+}: FixtureOverrides = {}): BudgetData {
   return {
     ...emptyBudgetData('2026-06-01'),
     recurring: [
@@ -17,6 +22,7 @@ export function juneAt100PerDay({ incomes, fixedExpenses, ...overrides }: Fixtur
         from: '2026-06-01',
         incomes: incomes ?? [{ id: 'pay', name: 'Pay', amount: 4000 }],
         fixedExpenses: fixedExpenses ?? [{ id: 'rent', name: 'Rent', amount: 1000 }],
+        variableExpenses: variableExpenses ?? [],
       },
     ],
     ...overrides,

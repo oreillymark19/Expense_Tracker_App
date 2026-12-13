@@ -39,6 +39,7 @@ function base(startedOn: ISODate): BudgetData {
           { id: newId(), name: 'Rent', amount: 1400 },
           { id: newId(), name: 'Utilities & phone', amount: 250 },
         ],
+        variableExpenses: [],
       },
     ],
   };

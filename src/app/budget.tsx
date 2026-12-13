@@ -16,7 +16,7 @@ export default function BudgetScreen() {
   const prorated = summary.activeDays < summary.period.totalDays;
 
   return (
-    <Screen title="Budget" subtitle="Income and fixed expenses that set your daily budget">
+    <Screen title="Budget" subtitle="Income and expenses that set your daily budget">
       <Card title="Month">
         <ThemedText type="small" themeColor="textSecondary">
           Your discretionary money is averaged across each month. Money you don&apos;t spend one day
@@ -36,7 +36,7 @@ export default function BudgetScreen() {
         {prorated && (
           <ThemedText type="small" style={{ color: theme.accent }}>
             You started on {formatShortDate(data.startedOn)}, so this first month counts {summary.activeDays} of its{' '}
-            {summary.period.totalDays} days: income and fixed expenses are prorated to match. Next month uses
+            {summary.period.totalDays} days: income, fixed and variable expenses are prorated to match. Next month uses
             the full amounts.
           </ThemedText>
         )}
@@ -50,10 +50,19 @@ export default function BudgetScreen() {
         items={recurring.fixedExpenses}
         placeholder="e.g. Rent"
       />
+      <LineItemSection
+        kind="variableExpenses"
+        title="Variable expenses"
+        itemLabel="variable expense"
+        items={recurring.variableExpenses}
+        placeholder="e.g. Groceries"
+        detail="Monthly estimate"
+      />
 
       <Card title={prorated ? `This month (${summary.activeDays} of ${summary.period.totalDays} days)` : 'Per month'}>
         <Row label="Income" value={formatMoney(summary.income)} />
         <Row label="Fixed expenses" value={`− ${formatMoney(summary.fixed - summary.spread)}`} />
+        <Row label="Variable expenses" value={`− ${formatMoney(summary.variable)}`} />
         {summary.spread > 0 && (
           <Row label="Spread expenses this month" value={`− ${formatMoney(summary.spread)}`} />
         )}
@@ -164,12 +173,15 @@ function LineItemSection({
   itemLabel,
   items,
   placeholder,
+  detail = 'Monthly',
 }: {
   kind: LineItemKind;
   title: string;
   itemLabel: string;
   items: LineItem[];
   placeholder: string;
+  /** Shown under each item's name. */
+  detail?: string;
 }) {
   const { addLineItem, updateLineItem, removeLineItem } = useBudget();
   const [name, setName] = useState('');
@@ -205,7 +217,7 @@ function LineItemSection({
         <ItemRow
           key={item.id}
           title={item.name}
-          detail="Monthly"
+          detail={detail}
           amount={formatMoney(item.amount)}
           onPress={() => edit(item)}
           onRemove={() => {

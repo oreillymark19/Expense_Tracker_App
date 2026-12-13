@@ -12,7 +12,7 @@ import { loadString, saveString } from '@/lib/storage';
 import { useBudget } from '@/state/budget-context';
 
 /** Backups made under an older data format (older keys) are ignored. */
-const BACKUP_KEY = 'dev-backup-v4';
+const BACKUP_KEY = 'dev-backup-v5';
 
 type Backup = { savedAt: string; data: BudgetData };
 

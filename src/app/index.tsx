@@ -25,7 +25,7 @@ export default function TodayScreen() {
         <Card>
           <ThemedText type="smallBold">Set up your budget first</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            Add your income and fixed expenses so we can work out how much you can spend each day.
+            Add your income, fixed and variable expenses so we can work out how much you can spend each day.
           </ThemedText>
           <Button label="Go to Budget" onPress={() => router.push('/budget')} />
         </Card>

@@ -20,22 +20,26 @@ export type Expense = {
   location?: string;
   /**
    * Shown in lists but left out of every budget calculation
-   * (for one-off large purchases outside the day-to-day budget).
+   * (for one-off large purchases outside the day-to-day budget). Wins over `assignedTo`.
    */
   excluded?: boolean;
   /**
-   * Not day spending: its cost is split evenly from its own date through the end of its period
-   * (earlier days are unaffected) and shown with the period's fixed expenses.
-   * Ignored when `excluded` is set.
+   * Id of the variable expense this expense is drawn from instead of its day's budget. Ignored
+   * (the expense counts as daily) when the expense's month has no such variable expense.
    */
-  spread?: boolean;
+  assignedTo?: string;
 };
 
 /** How an expense affects the budget. */
-export type ExpenseMode = 'daily' | 'spread' | 'excluded';
+export type ExpenseKind = 'daily' | 'assigned' | 'excluded';
 
-export function expenseMode(e: Pick<Expense, 'excluded' | 'spread'>): ExpenseMode {
-  return e.excluded ? 'excluded' : e.spread ? 'spread' : 'daily';
+/** What an expense counts toward. All budget math must go through this. */
+export function expenseKind(data: BudgetData, e: Expense): ExpenseKind {
+  if (e.excluded) return 'excluded';
+  if (e.assignedTo && recurringFor(data, e.date).variableExpenses.some((v) => v.id === e.assignedTo)) {
+    return 'assigned';
+  }
+  return 'daily';
 }
 
 /**
@@ -138,10 +142,16 @@ export function recurringFor(data: BudgetData, date: ISODate): RecurringLists {
   return found;
 }
 
+const hasItems = (lists: RecurringLists) => Object.values(lists).some((items) => items.length > 0);
+
 /**
- * Applies `change` to the recurring lists of the month containing `today`, for that whole month
- * and every later one up to the next snapshot (none in normal use). Replaces that month's
- * snapshot, or adds one copied from the lists in effect, so there is at most one per month.
+ * The one update path for income, fixed and variable expenses. Applies `change` to the recurring
+ * lists of the month containing `today`, for that whole month and every later one up to the next
+ * snapshot (none in normal use). Replaces that month's snapshot, or adds one copied from the lists
+ * in effect, so there is at most one per month.
+ *
+ * Setting up a budget from nothing (no recurring items and no expenses) starts tracking `today`,
+ * so the first month is prorated from the day setup began.
  */
 export function updateRecurring(
   data: BudgetData,
@@ -149,9 +159,64 @@ export function updateRecurring(
   change: (lists: RecurringLists) => RecurringLists,
 ): BudgetData {
   const from = startOfMonth(today);
-  const lists = change(recurringFor(data, today));
+  const before = recurringFor(data, today);
+  const lists = change(before);
   const recurring = [...data.recurring.filter((s) => s.from !== from), { ...lists, from }];
-  return { ...data, recurring: recurring.sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0)) };
+  const setUp = !hasItems(before) && data.expenses.length === 0 && hasItems(lists);
+  return {
+    ...data,
+    recurring: recurring.sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0)),
+    startedOn: setUp ? today : data.startedOn,
+  };
+}
+
+/** The fields that decide what an expense counts toward. */
+export type ExpenseAssignment = Pick<Expense, 'excluded' | 'assignedTo'>;
+
+/**
+ * One choice of what an expense counts toward. `key` is `'daily'`, `'excluded'` or a variable
+ * expense id.
+ */
+export type ExpenseChoice = { key: string; label: string; kind: ExpenseKind; fields: ExpenseAssignment };
+
+/** Daily, then each variable expense in the month containing `date`, then Excluded. */
+export function expenseChoices(data: BudgetData, date: ISODate): ExpenseChoice[] {
+  return [
+    { key: 'daily', label: 'Daily', kind: 'daily', fields: {} },
+    ...recurringFor(data, date).variableExpenses.map(
+      (v): ExpenseChoice => ({ key: v.id, label: v.name, kind: 'assigned', fields: { assignedTo: v.id } }),
+    ),
+    { key: 'excluded', label: 'Excluded', kind: 'excluded', fields: { excluded: true } },
+  ];
+}
+
+/** The `ExpenseChoice` key an expense currently counts toward. */
+export function expenseChoiceKey(data: BudgetData, e: Expense): string {
+  const kind = expenseKind(data, e);
+  return kind === 'assigned' ? e.assignedTo! : kind;
+}
+
+/**
+ * Removes a recurring item from the current month on (earlier months keep it). Deleting a variable
+ * expense also turns expenses assigned to it, dated this month or later, into daily expenses.
+ */
+export function removeRecurringItem(
+  data: BudgetData,
+  today: ISODate,
+  kind: keyof RecurringLists,
+  id: string,
+): BudgetData {
+  const next = updateRecurring(data, today, (lists) => ({ ...lists, [kind]: lists[kind].filter((i) => i.id !== id) }));
+  if (kind !== 'variableExpenses') return next;
+  const from = startOfMonth(today);
+  return {
+    ...next,
+    expenses: next.expenses.map((e) => {
+      if (e.assignedTo !== id || e.date < from) return e;
+      const { assignedTo: _, ...rest } = e;
+      return rest;
+    }),
+  };
 }
 
 export type Period = {
@@ -167,12 +232,10 @@ export type BudgetSummary = {
   activeDays: number;
   /** Income for the period (prorated in the month tracking started). */
   income: number;
-  /** Fixed expenses for the period (prorated in the month tracking started), plus spread expenses in the period. */
+  /** Fixed expenses for the period (prorated in the month tracking started). */
   fixed: number;
   /** Variable expense estimates for the period (prorated in the month tracking started). */
   variable: number;
-  /** The part of `fixed` that comes from spread expenses in the period. */
-  spread: number;
   /** Income minus fixed expenses and variable expense estimates: what is available for day-to-day spending. */
   discretionary: number;
   /** Even daily split of `discretionary` across the period's counted days. */
@@ -220,7 +283,6 @@ const inPeriod = (e: Expense, period: Period) => e.date >= period.start && e.dat
 
 /**
  * Income, fixed expenses, variable expense estimates and what's left for spending in one period.
- * Spread expenses dated inside `period` are added to `fixed`.
  *
  * All three are the month's own (`recurringFor`). In the period where tracking started
  * (`data.startedOn` after its first day), they are prorated to the days from `startedOn` to the
@@ -236,15 +298,11 @@ export function periodTotals(data: BudgetData, period: Period) {
   const monthlyFixed = sum(fixedExpenses.map((i) => i.amount));
   const monthlyVariable = sum(variableExpenses.map((i) => i.amount));
   const income = monthlyIncome * share;
-  const spread = sum(
-    data.expenses.filter((e) => expenseMode(e) === 'spread' && inPeriod(e, period)).map((e) => e.amount),
-  );
-  const fixed = monthlyFixed * share + spread;
+  const fixed = monthlyFixed * share;
   const variable = monthlyVariable * share;
   return {
     income,
     fixed,
-    spread,
     variable,
     discretionary: income - fixed - variable,
     activeStart,
@@ -258,12 +316,12 @@ export function periodTotals(data: BudgetData, period: Period) {
 
 /** Expenses that count as day-to-day spending and fall inside `period`. */
 function countedIn(data: BudgetData, period: Period): Expense[] {
-  return data.expenses.filter((e) => expenseMode(e) === 'daily' && inPeriod(e, period));
+  return data.expenses.filter((e) => inPeriod(e, period) && expenseKind(data, e) === 'daily');
 }
 
 export function computeBudget(data: BudgetData, today: ISODate): BudgetSummary {
   const period = getPeriod(today);
-  const { income, fixed, variable, spread, discretionary, activeDays } = periodTotals(data, period);
+  const { income, fixed, variable, discretionary, activeDays } = periodTotals(data, period);
 
   const counted = countedIn(data, period);
   const spentBeforeToday = sum(counted.filter((e) => e.date < today).map((e) => e.amount));
@@ -282,7 +340,6 @@ export function computeBudget(data: BudgetData, today: ISODate): BudgetSummary {
     income,
     fixed,
     variable,
-    spread,
     discretionary,
     baselineDaily: activeDays > 0 ? discretionary / activeDays : 0,
     standardToday,
@@ -311,19 +368,16 @@ export type DayResult = {
   date: ISODate;
   /** That day's budget, as it stood at the start of the day. */
   allowance: number;
-  /** Day-to-day spending that day (excluded and spread expenses left out). */
+  /** Daily expenses that day (assigned and excluded expenses left out). */
   spent: number;
-  /** Every expense that day, excluded and spread ones included, oldest first. */
+  /** Every expense that day, assigned and excluded ones included, oldest first. */
   expenses: Expense[];
   status: DayStatus;
-  /**
-   * That day's even share of the period's spending money (spread expenses taken out over the
-   * days from their date to the period's end). Unlike `allowance`, it ignores rollover.
-   */
+  /** That day's standard budget: its even share of discretionary money, ignoring rollover. */
   baseline: number;
   /**
    * `allowance − baseline`: the part of the day's budget carried over from earlier days in the
-   * period (their unspent money spread over the days left), negative when they overspent.
+   * period (their unspent money divided over the days left), negative when they overspent.
    */
   rollover: number;
   /**
@@ -338,13 +392,8 @@ export type DayResult = {
 export function dailyBreakdown(data: BudgetData, period: Period, today: ISODate): DayResult[] {
   const totals = periodTotals(data, period);
   const counted = countedIn(data, period);
-  const spreads = data.expenses.filter((e) => expenseMode(e) === 'spread' && inPeriod(e, period));
-  // Spending money before any spread expense; each one is taken out at the start of its own day,
-  // so it lowers the budgets of that day and the rest of the period but never earlier days.
-  let pool = totals.discretionary + totals.spread;
   // Days before tracking started get no money; the rest share it evenly.
-  const evenBeforeSpreads = totals.activeDays > 0 ? pool / totals.activeDays : 0;
-  let spreadPerDay = 0;
+  const baseline = totals.activeDays > 0 ? totals.discretionary / totals.activeDays : 0;
   const results: DayResult[] = [];
   let spentBefore = 0;
 
@@ -357,11 +406,7 @@ export function dailyBreakdown(data: BudgetData, period: Period, today: ISODate)
       continue;
     }
     const daysLeft = daysBetween(date, period.end) + 1;
-    const spreadToday = sum(spreads.filter((e) => e.date === date).map((e) => e.amount));
-    pool -= spreadToday;
-    spreadPerDay += spreadToday / daysLeft;
-    const allowance = (pool - spentBefore) / daysLeft;
-    const baseline = evenBeforeSpreads - spreadPerDay;
+    const allowance = (totals.discretionary - spentBefore) / daysLeft;
     const spent = sum(counted.filter((e) => e.date === date).map((e) => e.amount));
     spentBefore += spent;
 

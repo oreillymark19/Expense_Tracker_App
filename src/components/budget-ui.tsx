@@ -16,7 +16,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, Display, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import type { ExpenseMode } from '@/lib/budget';
+import type { ExpenseChoice } from '@/lib/budget';
 import { formatShortDate } from '@/lib/dates';
 import { useBudget } from '@/state/budget-context';
 
@@ -124,14 +124,22 @@ export function Segmented<T extends string>({
   options,
   value,
   onChange,
+  wrap,
 }: {
   options: { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
+  /** Wraps options onto more rows (up to three per row) instead of squeezing them into one. */
+  wrap?: boolean;
 }) {
   const theme = useTheme();
   return (
-    <View style={[styles.segmented, { borderColor: theme.border, backgroundColor: theme.background }]}>
+    <View
+      style={[
+        styles.segmented,
+        wrap && styles.segmentedWrap,
+        { borderColor: theme.border, backgroundColor: theme.background },
+      ]}>
       {options.map((o) => {
         const selected = o.value === value;
         return (
@@ -140,7 +148,11 @@ export function Segmented<T extends string>({
             accessibilityRole="button"
             accessibilityState={{ selected }}
             onPress={() => onChange(o.value)}
-            style={[styles.segment, selected && { backgroundColor: theme.backgroundSelected }]}>
+            style={[
+              styles.segment,
+              wrap && styles.segmentWrap,
+              selected && { backgroundColor: theme.backgroundSelected },
+            ]}>
             <ThemedText type={selected ? 'smallBold' : 'small'} themeColor={selected ? 'text' : 'textSecondary'}>
               {o.label}
             </ThemedText>
@@ -197,35 +209,36 @@ export function ProgressBar({ value, color, thin }: { value: number; color: stri
   );
 }
 
-const MODE_ORDER: ExpenseMode[] = ['daily', 'spread', 'excluded'];
-const MODE_LABEL: Record<ExpenseMode, string> = { daily: 'Daily', spread: 'Spread', excluded: 'Excluded' };
+/** What an expense counts toward, shown as a chip: its kind, and the label to show (e.g. "Groceries"). */
+export type ExpenseTag = Pick<ExpenseChoice, 'kind' | 'label'>;
 
 /**
- * A list row with a trailing remove button and, optionally, a chip that cycles an expense through
- * daily → spread over the rest of the month → excluded.
+ * A list row with a trailing remove button and, optionally, a chip showing what an expense counts
+ * toward; tapping the chip changes it to `nextTag`.
  */
 export function ItemRow({
   title,
   detail,
   amount,
   onRemove,
-  mode,
-  onChangeMode,
+  tag,
+  nextTag,
+  onPressTag,
   onPress,
 }: {
   title: string;
   detail?: string;
   amount: string;
   onRemove: () => void;
-  mode?: ExpenseMode;
-  onChangeMode?: (mode: ExpenseMode) => void;
+  tag?: ExpenseTag;
+  /** What tapping the chip changes the expense to (for its accessibility label). */
+  nextTag?: ExpenseTag;
+  onPressTag?: () => void;
   /** Makes the title tappable (e.g. to edit the item). */
   onPress?: () => void;
 }) {
   const theme = useTheme();
-  const excluded = mode === 'excluded';
-  const current = mode ?? 'daily';
-  const next = MODE_ORDER[(MODE_ORDER.indexOf(current) + 1) % MODE_ORDER.length];
+  const excluded = tag?.kind === 'excluded';
   return (
     <View style={[styles.itemRow, { borderColor: theme.border }]}>
       <Pressable
@@ -241,25 +254,32 @@ export function ItemRow({
           </ThemedText>
         ) : null}
       </Pressable>
-      {onChangeMode ? (
+      {tag ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${title}: ${MODE_LABEL[current]}. Tap to change to ${MODE_LABEL[next]}`}
+          accessibilityLabel={`${title}: ${tag.label}.${nextTag ? ` Tap to change to ${nextTag.label}` : ''}`}
+          disabled={!onPressTag}
           hitSlop={6}
-          onPress={() => onChangeMode(next)}
+          onPress={onPressTag}
           style={({ pressed }) => [
             styles.chip,
-            current === 'excluded'
+            tag.kind === 'excluded'
               ? { borderColor: theme.border, borderStyle: 'dashed' }
-              : current === 'spread'
+              : tag.kind === 'assigned'
                 ? { borderColor: theme.textSecondary, backgroundColor: theme.background }
                 : { borderColor: theme.accent, backgroundColor: theme.background },
             pressed && { opacity: 0.6 },
           ]}>
           <ThemedText
             type="small"
-            style={{ fontSize: 11, lineHeight: 14, color: current === 'daily' ? theme.accent : theme.textSecondary }}>
-            {MODE_LABEL[current]}
+            numberOfLines={1}
+            style={{
+              fontSize: 11,
+              lineHeight: 14,
+              maxWidth: 110,
+              color: tag.kind === 'daily' ? theme.accent : theme.textSecondary,
+            }}>
+            {tag.label}
           </ThemedText>
         </Pressable>
       ) : null}
@@ -344,6 +364,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: Spacing.two,
     borderRadius: Spacing.two,
+  },
+  segmentedWrap: {
+    flexWrap: 'wrap',
+  },
+  segmentWrap: {
+    flexBasis: '30%',
+    paddingHorizontal: Spacing.one,
   },
   button: {
     alignItems: 'center',

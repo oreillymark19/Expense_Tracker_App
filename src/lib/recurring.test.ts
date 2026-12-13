@@ -1,10 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
-import { computeBudget, dailyBreakdown, getPeriod, type BudgetData, type LineItem } from './budget';
+import {
+  computeBudget,
+  dailyBreakdown,
+  emptyBudgetData,
+  getPeriod,
+  removeRecurringItem,
+  updateRecurring,
+  type BudgetData,
+  type LineItem,
+} from './budget';
 import type { ISODate } from './dates';
 import { computeRewards } from './rewards';
 import { computeSavings } from './savings';
-import { juneAt100PerDay as june } from './test-fixtures';
+import { expense, juneAt100PerDay as june } from './test-fixtures';
 
 const pay = (amount: number): LineItem => ({ id: 'pay', name: 'Pay', amount });
 const rent: LineItem = { id: 'rent', name: 'Rent', amount: 1000 };
@@ -95,6 +104,26 @@ describe('recurring amounts recorded per month', () => {
     expect(computeBudget(data, '2026-07-10').standardToday).toBe(90);
   });
 
+  it("turns this month's expenses assigned to a deleted variable expense into daily ones, leaving last month alone", () => {
+    // $4,100 − $1,000 − $100 groceries = $3,000 over June's 30 days, $100 a day. Deleting groceries
+    // on July 10 leaves July $3,100 over 31 days, also $100 a day.
+    const groceries: LineItem = { id: 'groceries', name: 'Groceries', amount: 100 };
+    const data = june({
+      incomes: [pay(4100)],
+      variableExpenses: [groceries],
+      expenses: [
+        expense('2026-06-05', 50, { assignedTo: 'groceries' }),
+        expense('2026-07-03', 40, { assignedTo: 'groceries' }),
+      ],
+    });
+    const deleted = removeRecurringItem(data, '2026-07-10', 'variableExpenses', 'groceries');
+
+    const june5 = juneDays(deleted, '2026-07-10')[4];
+    expect(june5).toMatchObject({ spent: 0, net: 100, status: 'saved' });
+    expect(juneDays(deleted, '2026-07-10').map((d) => d.net)).toEqual(Array(30).fill(100));
+    expect(julyDays(deleted, '2026-07-10')[2]).toMatchObject({ spent: 40, net: 60 });
+  });
+
   it('keeps a fixed expense deleted this month in last month', () => {
     // June had a $300 gym: $4,000 − $1,300 = $2,700 over 30 days, $90 a day. July drops it.
     const data = june({
@@ -106,5 +135,21 @@ describe('recurring amounts recorded per month', () => {
 
     expect(juneDays(data, '2026-07-10')[0].baseline).toBe(90);
     expect(computeBudget(data, '2026-07-10').fixed).toBe(1000);
+  });
+
+  it('starts tracking on the day a budget is set up from nothing', () => {
+    // First income added June 16: 15 of June's 30 days count, so $3,000 becomes $1,500.
+    const data = updateRecurring(emptyBudgetData('2026-06-01'), '2026-06-16', (lists) => ({
+      ...lists,
+      incomes: [pay(3000)],
+    }));
+
+    expect(computeBudget(data, '2026-06-16')).toMatchObject({ activeDays: 15, income: 1500 });
+  });
+
+  it('keeps the tracking start when adding to a budget that already has items', () => {
+    const data = updateRecurring(june(), '2026-06-16', (lists) => ({ ...lists, fixedExpenses: [rent, gym] }));
+
+    expect(computeBudget(data, '2026-06-16').activeDays).toBe(30);
   });
 });

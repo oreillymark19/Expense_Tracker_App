@@ -115,6 +115,64 @@ describe('variable expenses', () => {
   });
 });
 
+describe('assigned expenses', () => {
+  // $400 groceries + $200 gas: $2,400 over June's 30 days, $80 a day.
+  const estimates = [
+    { id: 'groceries', name: 'Groceries', amount: 400 },
+    { id: 'gas', name: 'Gas', amount: 200 },
+  ];
+  const june1 = (days: ReturnType<typeof dailyBreakdown>) => days[0];
+
+  it('leaves daily budgets, nets and statuses unchanged while within the estimate', () => {
+    const data = june({ variableExpenses: estimates, expenses: [expense('2026-06-01', 150, { assignedTo: 'groceries' })] });
+    const days = dailyBreakdown(data, getPeriod('2026-06-01'), '2026-06-03');
+
+    expect(june1(days)).toMatchObject({ allowance: 80, spent: 0, net: 80, status: 'saved' });
+    // June 1 spent nothing from its daily budget: $2,400 over the 29 days left.
+    expect(days[1].allowance).toBeCloseTo(2400 / 29, 9);
+    expect(computeBudget(data, '2026-06-01').leftToday).toBe(80);
+  });
+
+  it('judges a day only on its daily expenses when it also has an assigned one', () => {
+    // $70 daily is within the $80 budget; the $150 assigned expense is left out.
+    const data = june({
+      variableExpenses: estimates,
+      expenses: [expense('2026-06-01', 70), expense('2026-06-01', 150, { assignedTo: 'groceries' })],
+    });
+
+    expect(june1(dailyBreakdown(data, getPeriod('2026-06-01'), '2026-06-02'))).toMatchObject({
+      spent: 70,
+      net: 10,
+      status: 'saved',
+    });
+  });
+
+  it('never counts an excluded expense, even one that is also assigned', () => {
+    const data = june({
+      variableExpenses: estimates,
+      expenses: [expense('2026-06-01', 150, { assignedTo: 'groceries', excluded: true })],
+    });
+
+    expect(june1(dailyBreakdown(data, getPeriod('2026-06-01'), '2026-06-02'))).toMatchObject({ spent: 0, net: 80 });
+  });
+
+  it('counts an expense assigned to a variable expense its month does not have as daily', () => {
+    // Groceries exists in June only; a July expense assigned to it is a daily expense.
+    // July: $4,100 − $1,000 = $3,100 over 31 days, $100 a day.
+    const data = june({
+      recurring: [
+        { from: '2026-06-01', incomes: [{ id: 'pay', name: 'Pay', amount: 4000 }], fixedExpenses: [], variableExpenses: estimates },
+        { from: '2026-07-01', incomes: [{ id: 'pay', name: 'Pay', amount: 4100 }], fixedExpenses: [{ id: 'rent', name: 'Rent', amount: 1000 }], variableExpenses: [] },
+      ],
+      expenses: [expense('2026-07-01', 30, { assignedTo: 'groceries' }), expense('2026-07-02', 20, { assignedTo: 'nothing' })],
+    });
+    const days = dailyBreakdown(data, getPeriod('2026-07-01'), '2026-07-03');
+
+    expect(days[0]).toMatchObject({ spent: 30, net: 70 });
+    expect(days[1]).toMatchObject({ spent: 20, net: 80 });
+  });
+});
+
 describe('day-by-day breakdown', () => {
   const month = { start: '2026-06-01', end: '2026-06-30', totalDays: 30 };
   const day = (days: ReturnType<typeof dailyBreakdown>, date: ISODate) => days.find((d) => d.date === date)!;

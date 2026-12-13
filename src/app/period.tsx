@@ -8,22 +8,25 @@ import { ThemedView } from '@/components/themed-view';
 import { useTheme } from '@/hooks/use-theme';
 import {
   dailyBreakdown,
-  expenseMode,
+  expenseChoiceKey,
+  expenseChoices,
+  expenseKind,
   formatMoney,
   getPeriod,
   nextPeriod,
   periodTotals,
   previousPeriod,
+  type BudgetData,
   type DayResult,
   type Expense,
-  type ExpenseMode,
+  type ExpenseAssignment,
 } from '@/lib/budget';
 import { formatShortDate, parseISODate } from '@/lib/dates';
 import { useBudget } from '@/state/budget-context';
 
 export default function PayPeriodScreen() {
   const theme = useTheme();
-  const { data, summary, today, removeExpense, setExpenseMode } = useBudget();
+  const { data, summary, today, removeExpense, setExpenseAssignment } = useBudget();
   /** Start date of the month being viewed; null means the current month. */
   const [viewing, setViewing] = useState<string | null>(null);
   const [editing, setEditing] = useState<Expense | null>(null);
@@ -34,11 +37,11 @@ export default function PayPeriodScreen() {
   const canGoBack = period.start > earliest;
 
   const days = dailyBreakdown(data, period, today);
-  const { discretionary, spread, activeDays, prorated } = periodTotals(data, period);
+  const { discretionary, activeDays, prorated } = periodTotals(data, period);
   const spent = days.reduce((sum, d) => sum + d.spent, 0);
   const notCounted = days
     .flatMap((d) => d.expenses)
-    .filter((e) => e.excluded)
+    .filter((e) => expenseKind(data, e) === 'excluded')
     .reduce((sum, e) => sum + e.amount, 0);
   const savedDays = days.filter((d) => d.status === 'saved').length;
   const finishedDays = days.filter((d) => d.status === 'saved' || d.status === 'over').length;
@@ -91,7 +94,6 @@ export default function PayPeriodScreen() {
             valueColor={savedDays === finishedDays ? theme.positive : undefined}
           />
         )}
-        {spread > 0 && <Row label="Spread over month (included above)" value={formatMoney(spread)} />}
         {notCounted > 0 && <Row label="Excluded" value={formatMoney(notCounted)} />}
       </Card>
 
@@ -107,8 +109,9 @@ export default function PayPeriodScreen() {
         <DayCard
           key={day.date}
           day={day}
+          data={data}
           onRemove={removeExpense}
-          onChangeMode={setExpenseMode}
+          onAssign={setExpenseAssignment}
           onEdit={setEditing}
         />
       ))}
@@ -122,15 +125,19 @@ export default function PayPeriodScreen() {
 
 function DayCard({
   day,
+  data,
   onRemove,
-  onChangeMode,
+  onAssign,
   onEdit,
 }: {
   day: DayResult;
+  data: BudgetData;
   onRemove: (id: string) => void;
-  onChangeMode: (id: string, mode: ExpenseMode) => void;
+  onAssign: (id: string, assignment: ExpenseAssignment) => void;
   onEdit: (expense: Expense) => void;
 }) {
+  // Tapping an expense's chip moves it to the next choice: Daily → each variable expense → Excluded.
+  const choices = expenseChoices(data, day.date);
   const theme = useTheme();
   const weekday = parseISODate(day.date).toLocaleDateString(undefined, { weekday: 'short' });
   const status = {
@@ -174,18 +181,24 @@ function DayCard({
           No spending
         </ThemedText>
       ) : (
-        [...day.expenses].reverse().map((e) => (
-          <ItemRow
-            key={e.id}
-            title={e.note || 'Expense'}
-            detail={e.location || undefined}
-            amount={formatMoney(e.amount)}
-            mode={expenseMode(e)}
-            onChangeMode={(mode) => onChangeMode(e.id, mode)}
-            onPress={() => onEdit(e)}
-            onRemove={() => onRemove(e.id)}
-          />
-        ))
+        [...day.expenses].reverse().map((e) => {
+          const index = choices.findIndex((c) => c.key === expenseChoiceKey(data, e));
+          const current = choices[index];
+          const next = choices[(index + 1) % choices.length];
+          return (
+            <ItemRow
+              key={e.id}
+              title={e.note || 'Expense'}
+              detail={e.location || undefined}
+              amount={formatMoney(e.amount)}
+              tag={current}
+              nextTag={next}
+              onPressTag={() => onAssign(e.id, next.fields)}
+              onPress={() => onEdit(e)}
+              onRemove={() => onRemove(e.id)}
+            />
+          );
+        })
       )}
     </Card>
   );

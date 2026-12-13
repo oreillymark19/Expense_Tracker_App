@@ -10,11 +10,11 @@ Part of the spec: `.scratch/calendar-months-and-variable-expenses/spec.md` (Vari
 
 **Status:** ready-for-agent
 
-- [ ] An expense can reference the variable expense it is assigned to; the spread flag no longer exists anywhere.
-- [ ] The expense kind is daily, assigned or excluded; excluded wins; an assignment to a variable expense missing from the expense's month counts as daily. All budget math goes through this.
-- [ ] The add/edit sheet offers Daily / the month's variable expenses / Excluded, and the variable expense options follow the expense's date.
-- [ ] The Month tab's expense list shows each expense's assignment or excluded state; the spread summary row is gone.
-- [ ] Deleting a variable expense clears assignments on expenses in the current month and later, in the same update; earlier months are untouched.
-- [ ] Tests: assigned within estimate changes nothing for daily budgets, nets or statuses; excluded never counts; dangling assignment counts as daily; deleting a variable expense changes this month's assigned expenses into daily ones and leaves last month's numbers identical.
-- [ ] Dev scenarios that used spread expenses are updated.
-- [ ] `npm test`, `npx tsc --noEmit` and `npx expo lint` pass.
+- [x] An expense can reference the variable expense it is assigned to; the spread flag no longer exists anywhere.
+- [x] The expense kind is daily, assigned or excluded; excluded wins; an assignment to a variable expense missing from the expense's month counts as daily. All budget math goes through this.
+- [x] The add/edit sheet offers Daily / the month's variable expenses / Excluded, and the variable expense options follow the expense's date.
+- [x] The Month tab's expense list shows each expense's assignment or excluded state; the spread summary row is gone.
+- [x] Deleting a variable expense clears assignments on expenses in the current month and later, in the same update; earlier months are untouched.
+- [x] Tests: assigned within estimate changes nothing for daily budgets, nets or statuses; excluded never counts; dangling assignment counts as daily; deleting a variable expense changes this month's assigned expenses into daily ones and leaves last month's numbers identical.
+- [x] Dev scenarios that used spread expenses are updated.
+- [x] `npm test`, `npx tsc --noEmit` and `npx expo lint` pass.

@@ -6,8 +6,14 @@ import { Button, Field, MoneyField, Segmented, type TextInputRef } from '@/compo
 import { ThemedText } from '@/components/themed-text';
 import { Display, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { expenseMode, formatMoney, getPeriod, parseMoney, type Expense, type ExpenseMode } from '@/lib/budget';
-import { addDays, daysBetween, formatShortDate, isValidISODate } from '@/lib/dates';
+import {
+  expenseChoiceKey,
+  expenseChoices,
+  parseMoney,
+  type ExpenseChoice,
+  type Expense,
+} from '@/lib/budget';
+import { addDays, formatShortDate, isValidISODate } from '@/lib/dates';
 import { useBudget } from '@/state/budget-context';
 
 type Day = 'today' | 'yesterday';
@@ -27,7 +33,7 @@ export function AddExpenseSheet({
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { summary, today, addExpense, updateExpense, removeExpense } = useBudget();
+  const { data, summary, today, addExpense, updateExpense, removeExpense } = useBudget();
   const editing = expense !== undefined;
 
   const [amount, setAmount] = useState(expense ? String(expense.amount) : '');
@@ -35,7 +41,8 @@ export function AddExpenseSheet({
   const [location, setLocation] = useState(expense?.location ?? '');
   const [day, setDay] = useState<Day>('today');
   const [date, setDate] = useState(expense?.date ?? today);
-  const [mode, setMode] = useState<ExpenseMode>(expense ? expenseMode(expense) : 'daily');
+  /** An `ExpenseChoice` key: 'daily', 'excluded' or a variable expense id. */
+  const [choiceKey, setChoiceKey] = useState(expense ? expenseChoiceKey(data, expense) : 'daily');
   const descriptionRef = useRef<TextInputRef>(null);
   const locationRef = useRef<TextInputRef>(null);
 
@@ -46,22 +53,24 @@ export function AddExpenseSheet({
   const canLogYesterday = yesterday >= summary.period.start;
   // iOS shows a card-style sheet with its own top inset; other platforms are full screen.
   const isSheet = Platform.OS === 'ios';
-  // A spread expense is split from its own day through the end of its period.
-  const expenseDate = editing ? date : day === 'yesterday' ? yesterday : today;
-  const spreadDays = isValidISODate(expenseDate) ? daysBetween(expenseDate, getPeriod(expenseDate).end) + 1 : 1;
-  const perDay = valid ? ` (about ${formatMoney(parsed / spreadDays)} a day)` : '';
-  const modeHelp: Record<ExpenseMode, string> = {
-    daily: "Comes out of this day's budget.",
-    spread: `Added to this month's fixed expenses and split evenly over the ${spreadDays} ${spreadDays === 1 ? 'day' : 'days'} from its date to the end of the month${perDay}.`,
-    excluded: "For big one-off purchases, like a flight. It's still listed but never counts toward your budget or savings.",
-  };
+  // The variable expenses offered are those of the expense's own month, so they follow its date.
+  const expenseDate = editing ? date : day === 'yesterday' && canLogYesterday ? yesterday : today;
+  const choices = expenseChoices(data, isValidISODate(expenseDate) ? expenseDate : today);
+  // A variable expense missing from the new date's month falls back to Daily.
+  const choice = choices.find((c) => c.key === choiceKey) ?? choices[0];
+  const choiceHelp = (c: ExpenseChoice) =>
+    c.kind === 'daily'
+      ? "Comes out of this day's budget."
+      : c.kind === 'assigned'
+        ? `Drawn from the ${c.label} estimate for its month instead of this day's budget.`
+        : "For big one-off purchases, like a flight. It's still listed but never counts toward your budget or savings.";
 
   const close = () => {
     setAmount('');
     setDescription('');
     setLocation('');
     setDay('today');
-    setMode('daily');
+    setChoiceKey('daily');
     onClose();
   };
 
@@ -71,11 +80,10 @@ export function AddExpenseSheet({
       amount: parsed,
       note: description.trim(),
       location: location.trim(),
-      excluded: mode === 'excluded',
-      spread: mode === 'spread',
+      ...choice.fields,
     };
     if (expense) updateExpense(expense.id, { ...fields, date });
-    else addExpense({ ...fields, date: day === 'yesterday' && canLogYesterday ? yesterday : today });
+    else addExpense({ ...fields, date: expenseDate });
     close();
   };
 
@@ -162,17 +170,14 @@ export function AddExpenseSheet({
             <ThemedText type="smallBold" themeColor="textSecondary" style={styles.label}>
               Counts toward
             </ThemedText>
-            <Segmented<ExpenseMode>
-              value={mode}
-              onChange={setMode}
-              options={[
-                { value: 'daily', label: 'Daily' },
-                { value: 'spread', label: 'Rest of month' },
-                { value: 'excluded', label: 'Excluded' },
-              ]}
+            <Segmented<string>
+              value={choice.key}
+              onChange={setChoiceKey}
+              options={choices.map((c) => ({ value: c.key, label: c.label }))}
+              wrap={choices.length > 3}
             />
             <ThemedText type="small" themeColor="textSecondary">
-              {modeHelp[mode]}
+              {choiceHelp(choice)}
             </ThemedText>
           </View>
 

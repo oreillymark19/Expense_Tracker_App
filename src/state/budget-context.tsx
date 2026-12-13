@@ -7,11 +7,12 @@ import {
   isActiveGoal,
   newId,
   recurringFor,
+  removeRecurringItem,
   updateRecurring,
   type BudgetData,
   type BudgetSummary,
   type Expense,
-  type ExpenseMode,
+  type ExpenseAssignment,
   type Goal,
   type LineItem,
   type RecurringLists,
@@ -21,7 +22,7 @@ import { evenShares, rescaleShares } from '@/lib/savings';
 import { loadString, saveString } from '@/lib/storage';
 
 /** Data saved by earlier formats (under older keys) is ignored; there is no migration. */
-const STORAGE_KEY = 'budget-data-v5';
+const STORAGE_KEY = 'budget-data-v6';
 /** Developer tools only: days added to the real date. Ignored outside development builds. */
 const DAY_OFFSET_KEY = 'dev-day-offset-v1';
 
@@ -59,7 +60,8 @@ type BudgetContextValue = {
   addExpense: (expense: Omit<Expense, 'id'>) => void;
   updateExpense: (id: string, changes: Omit<Expense, 'id'>) => void;
   removeExpense: (id: string) => void;
-  setExpenseMode: (id: string, mode: ExpenseMode) => void;
+  /** Makes an expense daily, assigned to a variable expense, or excluded. */
+  setExpenseAssignment: (id: string, assignment: ExpenseAssignment) => void;
   /** Adds a recurring item from the current month on; earlier months don't have it. */
   addLineItem: (kind: LineItemKind, item: Omit<LineItem, 'id'>) => void;
   /**
@@ -67,7 +69,10 @@ type BudgetContextValue = {
    * (keeping its id); earlier months keep the old values.
    */
   updateLineItem: (kind: LineItemKind, id: string, changes: Omit<LineItem, 'id'>) => void;
-  /** Removes a recurring item from the current month on; earlier months keep it. */
+  /**
+   * Removes a recurring item from the current month on; earlier months keep it. Removing a
+   * variable expense turns this month's and later expenses assigned to it into daily expenses.
+   */
   removeLineItem: (kind: LineItemKind, id: string) => void;
   /**
    * Sets the day tracking started (prorating its month). The Budget tab only offers dates in
@@ -116,18 +121,11 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
   }, []);
 
   /**
-   * The one update path for income, fixed and variable expenses: the change applies to the whole current
-   * month and every later month, and earlier months keep their own lists (ADR-0001).
+   * Changes income, fixed or variable expenses through `updateRecurring`, the one update path:
+   * the change applies to the whole current month and every later month (ADR-0001).
    */
-  const updateLists = (change: (lists: RecurringLists) => RecurringLists) =>
-    setData((d) => {
-      const next = updateRecurring(d, today, change);
-      // Setting up a budget from nothing starts tracking today, so the first month is prorated
-      // to the days left in it rather than counting from whenever the app was first opened.
-      const wasEmpty = !hasRecurring(recurringFor(d, today)) && d.expenses.length === 0;
-      const setUp = wasEmpty && hasRecurring(recurringFor(next, today));
-      return setUp ? { ...next, startedOn: today } : next;
-    });
+  const changeLists = (change: (lists: RecurringLists) => RecurringLists) =>
+    setData((d) => updateRecurring(d, today, change));
 
   /** Applies a goal change and records the resulting shares as taking effect today. */
   const updateGoals = (change: (d: BudgetData) => BudgetData) =>
@@ -166,22 +164,19 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       })),
     removeExpense: (id) =>
       setData((d) => ({ ...d, expenses: d.expenses.filter((e) => e.id !== id) })),
-    setExpenseMode: (id, mode) =>
+    setExpenseAssignment: (id, { excluded, assignedTo }) =>
       setData((d) => ({
         ...d,
-        expenses: d.expenses.map((e) =>
-          e.id === id ? { ...e, excluded: mode === 'excluded', spread: mode === 'spread' } : e,
-        ),
+        expenses: d.expenses.map((e) => (e.id === id ? { ...e, excluded, assignedTo } : e)),
       })),
     addLineItem: (kind, item) =>
-      updateLists((lists) => ({ ...lists, [kind]: [...lists[kind], { ...item, id: newId() }] })),
+      changeLists((lists) => ({ ...lists, [kind]: [...lists[kind], { ...item, id: newId() }] })),
     updateLineItem: (kind, id, changes) =>
-      updateLists((lists) => ({
+      changeLists((lists) => ({
         ...lists,
         [kind]: lists[kind].map((i) => (i.id === id ? { ...changes, id } : i)),
       })),
-    removeLineItem: (kind, id) =>
-      updateLists((lists) => ({ ...lists, [kind]: lists[kind].filter((i) => i.id !== id) })),
+    removeLineItem: (kind, id) => setData((d) => removeRecurringItem(d, today, kind, id)),
     setStartedOn: (date) => setData((d) => ({ ...d, startedOn: date })),
     addGoal: (goal) =>
       updateGoals((d) =>
@@ -216,10 +211,6 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
   };
 
   return <BudgetContext value={value}>{children}</BudgetContext>;
-}
-
-function hasRecurring(lists: RecurringLists): boolean {
-  return Object.values(lists).some((items) => items.length > 0);
 }
 
 function sharesById(goals: Goal[]): Record<string, number> {

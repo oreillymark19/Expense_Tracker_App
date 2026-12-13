@@ -61,11 +61,8 @@ export default function BudgetScreen() {
 
       <Card title={prorated ? `This month (${summary.activeDays} of ${summary.period.totalDays} days)` : 'Per month'}>
         <Row label="Income" value={formatMoney(summary.income)} />
-        <Row label="Fixed expenses" value={`− ${formatMoney(summary.fixed - summary.spread)}`} />
+        <Row label="Fixed expenses" value={`− ${formatMoney(summary.fixed)}`} />
         <Row label="Variable expenses" value={`− ${formatMoney(summary.variable)}`} />
-        {summary.spread > 0 && (
-          <Row label="Spread expenses this month" value={`− ${formatMoney(summary.spread)}`} />
-        )}
         <Row
           label="Discretionary"
           value={formatMoney(summary.discretionary)}

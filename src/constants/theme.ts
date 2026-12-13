@@ -7,21 +7,37 @@ import '@/global.css';
 
 import { Platform } from 'react-native';
 
+/**
+ * "Dusk": deep indigo surfaces with three bright colors, each with one meaning. Marigold is for
+ * actions, mint for money kept, coral for money gone over.
+ */
+const dusk = {
+  text: '#F5F3FF',
+  background: '#0F0D26',
+  backgroundElement: '#1B1842',
+  backgroundSelected: '#272259',
+  textSecondary: '#A9A3D9',
+  accent: '#FFB938',
+  accentText: '#1F1400',
+  positive: '#34EBA8',
+  negative: '#FF5C7A',
+  border: '#36306E',
+} as const;
+
+/** The app is always dark: both schemes use the dusk palette. */
 export const Colors = {
-  light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
-  },
-  dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
-  },
+  light: dusk,
+  dark: dusk,
+} as const;
+
+/**
+ * Bricolage Grotesque, loaded in the root layout, for screen titles and money amounts. Each weight
+ * is its own family, so set `fontFamily` and leave `fontWeight` unset.
+ */
+export const Display = {
+  semiBold: 'BricolageGrotesque_600SemiBold',
+  bold: 'BricolageGrotesque_700Bold',
+  extraBold: 'BricolageGrotesque_800ExtraBold',
 } as const;
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;

@@ -1,0 +1,238 @@
+import { useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { AddExpenseSheet } from '@/components/add-expense-sheet';
+import { Card, ItemRow, Row, Screen } from '@/components/budget-ui';
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { useTheme } from '@/hooks/use-theme';
+import {
+  dailyBreakdown,
+  expenseMode,
+  formatMoney,
+  getPeriod,
+  nextPeriod,
+  periodTotals,
+  previousPeriod,
+  type DayResult,
+  type Expense,
+  type ExpenseMode,
+} from '@/lib/budget';
+import { formatShortDate, parseISODate } from '@/lib/dates';
+import { useBudget } from '@/state/budget-context';
+
+export default function PayPeriodScreen() {
+  const theme = useTheme();
+  const { data, summary, today, removeExpense, setExpenseMode } = useBudget();
+  /** Start date of the period being viewed; null means the current period. */
+  const [viewing, setViewing] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Expense | null>(null);
+
+  const period = viewing ? getPeriod(viewing, data.settings) : summary.period;
+  const isCurrent = period.start === summary.period.start;
+  const earliest = data.expenses.reduce((min, e) => (e.date < min ? e.date : min), data.startedOn);
+  const canGoBack = period.start > earliest;
+
+  const days = dailyBreakdown(data, period, today);
+  const { discretionary, spread, activeDays, prorated } = periodTotals(data, period);
+  const spent = days.reduce((sum, d) => sum + d.spent, 0);
+  const notCounted = days
+    .flatMap((d) => d.expenses)
+    .filter((e) => e.excluded)
+    .reduce((sum, e) => sum + e.amount, 0);
+  const savedDays = days.filter((d) => d.status === 'saved').length;
+  const finishedDays = days.filter((d) => d.status === 'saved' || d.status === 'over').length;
+  const shownDays = days
+    .filter((d) => d.status !== 'future' && (d.status !== 'untracked' || d.expenses.length > 0))
+    .reverse();
+
+  const go = (start: string | null) => setViewing(start === summary.period.start ? null : start);
+
+  return (
+    <Screen title="Pay Period" subtitle={isCurrent ? 'Current period' : 'Past period'}>
+      <View style={styles.switcher}>
+        <NavButton
+          label="‹"
+          accessibilityLabel="Previous period"
+          disabled={!canGoBack}
+          onPress={() => go(previousPeriod(period, data.settings).start)}
+        />
+        <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+          {formatShortDate(period.start)} – {formatShortDate(period.end)}
+        </ThemedText>
+        <NavButton
+          label="›"
+          accessibilityLabel="Next period"
+          disabled={isCurrent}
+          onPress={() => go(nextPeriod(period, data.settings).start)}
+        />
+      </View>
+
+      <Card title="Summary">
+        {isCurrent && <Row label="Days left (incl. today)" value={String(summary.daysRemaining)} />}
+        <Row label="Spending money for period" value={formatMoney(discretionary)} />
+        <Row label="Spent" value={formatMoney(spent)} />
+        <Row
+          label={isCurrent ? 'Remaining' : 'Left over'}
+          value={formatMoney(discretionary - spent)}
+          valueColor={discretionary - spent < 0 ? theme.negative : undefined}
+        />
+        <Row label="Even daily average" value={formatMoney(activeDays > 0 ? discretionary / activeDays : 0)} />
+        {prorated && (
+          <Row label="Prorated (you started mid-period)" value={`${activeDays} of ${period.totalDays} days`} />
+        )}
+        {isCurrent && summary.tomorrowAllowance !== null && (
+          <Row label="Tomorrow's budget if you stop now" value={formatMoney(summary.tomorrowAllowance)} />
+        )}
+        {finishedDays > 0 && (
+          <Row
+            label="Days under budget"
+            value={`${savedDays} of ${finishedDays}`}
+            valueColor={savedDays === finishedDays ? theme.positive : undefined}
+          />
+        )}
+        {spread > 0 && <Row label="Spread over period (included above)" value={formatMoney(spread)} />}
+        {notCounted > 0 && <Row label="Not counted (one-off purchases)" value={formatMoney(notCounted)} />}
+      </Card>
+
+      {shownDays.length === 0 && (
+        <Card>
+          <ThemedText type="small" themeColor="textSecondary">
+            Nothing logged in this period.
+          </ThemedText>
+        </Card>
+      )}
+
+      {shownDays.map((day) => (
+        <DayCard
+          key={day.date}
+          day={day}
+          onRemove={removeExpense}
+          onChangeMode={setExpenseMode}
+          onEdit={setEditing}
+        />
+      ))}
+
+      {editing && (
+        <AddExpenseSheet key={editing.id} visible expense={editing} onClose={() => setEditing(null)} />
+      )}
+    </Screen>
+  );
+}
+
+function DayCard({
+  day,
+  onRemove,
+  onChangeMode,
+  onEdit,
+}: {
+  day: DayResult;
+  onRemove: (id: string) => void;
+  onChangeMode: (id: string, mode: ExpenseMode) => void;
+  onEdit: (expense: Expense) => void;
+}) {
+  const theme = useTheme();
+  const weekday = parseISODate(day.date).toLocaleDateString(undefined, { weekday: 'short' });
+  const status = {
+    saved: { text: '✓ Under budget', color: theme.positive },
+    over: { text: `Over by ${formatMoney(day.spent - day.allowance)}`, color: theme.negative },
+    today: { text: 'In progress', color: theme.textSecondary },
+    untracked: { text: 'Before tracking', color: theme.textSecondary },
+    future: { text: '', color: theme.textSecondary },
+  }[day.status];
+
+  return (
+    <Card>
+      <View style={styles.dayHeader}>
+        <ThemedText type="smallBold">
+          {weekday}, {formatShortDate(day.date)}
+        </ThemedText>
+        <ThemedText type="smallBold" style={{ color: status.color, fontSize: 13 }}>
+          {status.text}
+        </ThemedText>
+      </View>
+      <ThemedText type="small" themeColor="textSecondary">
+        Budget {formatMoney(day.allowance)} · spent {formatMoney(day.spent)}
+        {(day.status === 'saved' || day.status === 'over') && Math.abs(day.net) > 0.005 && (
+          <ThemedText type="small" style={{ color: day.net < 0 ? theme.negative : theme.positive }}>
+            {' · '}
+            {day.net < 0 ? `−${formatMoney(-day.net)} from savings` : `+${formatMoney(day.net)} to savings`}
+          </ThemedText>
+        )}
+      </ThemedText>
+      {day.status !== 'untracked' && Math.abs(day.rollover) > 0.005 && (
+        <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12, lineHeight: 16 }}>
+          {formatMoney(day.baseline)} standard{' '}
+          <ThemedText type="small" style={{ fontSize: 12, lineHeight: 16, color: day.rollover < 0 ? theme.negative : theme.positive }}>
+            {day.rollover < 0 ? '−' : '+'} {formatMoney(Math.abs(day.rollover))}{' '}
+            {day.rollover < 0 ? 'taken by earlier overspending' : 'rolled over from earlier days'}
+          </ThemedText>
+        </ThemedText>
+      )}
+      {day.expenses.length === 0 ? (
+        <ThemedText type="small" themeColor="textSecondary" style={{ fontStyle: 'italic' }}>
+          No spending
+        </ThemedText>
+      ) : (
+        [...day.expenses].reverse().map((e) => (
+          <ItemRow
+            key={e.id}
+            title={e.note || 'Expense'}
+            detail={e.location || undefined}
+            amount={formatMoney(e.amount)}
+            mode={expenseMode(e)}
+            onChangeMode={(mode) => onChangeMode(e.id, mode)}
+            onPress={() => onEdit(e)}
+            onRemove={() => onRemove(e.id)}
+          />
+        ))
+      )}
+    </Card>
+  );
+}
+
+function NavButton({
+  label,
+  accessibilityLabel,
+  disabled,
+  onPress,
+}: {
+  label: string;
+  accessibilityLabel: string;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      disabled={disabled}
+      onPress={onPress}
+      hitSlop={8}
+      style={({ pressed }) => [{ opacity: disabled ? 0.25 : pressed ? 0.6 : 1 }]}>
+      <ThemedView type="backgroundElement" style={styles.navButton}>
+        <ThemedText style={{ fontSize: 22, lineHeight: 24 }}>{label}</ThemedText>
+      </ThemedView>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  switcher: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  navButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dayHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+});

@@ -14,14 +14,14 @@ import { useBudget } from '@/state/budget-context';
 
 export default function TodayScreen() {
   const theme = useTheme();
-  const { data, summary, today } = useBudget();
+  const { recurring, summary, today } = useBudget();
   const [adding, setAdding] = useState(false);
 
   const tomorrow = summary.tomorrowAllowance;
 
   return (
     <Screen title="Today" subtitle={formatLongDate(today)}>
-      {data.incomes.length === 0 && (
+      {recurring.incomes.length === 0 && (
         <Card>
           <ThemedText type="smallBold">Set up your budget first</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">

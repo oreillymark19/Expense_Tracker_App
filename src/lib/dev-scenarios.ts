@@ -3,7 +3,7 @@
  * so it works the same whether or not the date is simulated.
  */
 import { dailyBreakdown, emptyBudgetData, getPeriod, newId, type BudgetData, type Expense, type Goal } from './budget';
-import { addDays, daysBetween, parseISODate, type ISODate } from './dates';
+import { addDays, daysBetween, parseISODate, startOfMonth, type ISODate } from './dates';
 import { INVESTMENT_RATE } from './savings';
 
 export type ScenarioId = 'fresh' | 'three-weeks' | 'brink';
@@ -31,10 +31,15 @@ const INCOME = 4000;
 function base(startedOn: ISODate): BudgetData {
   return {
     ...emptyBudgetData(startedOn),
-    incomes: [{ id: newId(), name: 'Paycheck', amount: INCOME }],
-    fixedExpenses: [
-      { id: newId(), name: 'Rent', amount: 1400 },
-      { id: newId(), name: 'Utilities & phone', amount: 250 },
+    recurring: [
+      {
+        from: startOfMonth(startedOn),
+        incomes: [{ id: newId(), name: 'Paycheck', amount: INCOME }],
+        fixedExpenses: [
+          { id: newId(), name: 'Rent', amount: 1400 },
+          { id: newId(), name: 'Utilities & phone', amount: 250 },
+        ],
+      },
     ],
   };
 }

@@ -12,7 +12,7 @@ import { useBudget, type LineItemKind } from '@/state/budget-context';
 
 export default function BudgetScreen() {
   const theme = useTheme();
-  const { data, summary, today, setStartedOn } = useBudget();
+  const { data, recurring, summary, today, setStartedOn } = useBudget();
   const prorated = summary.activeDays < summary.period.totalDays;
 
   return (
@@ -42,12 +42,12 @@ export default function BudgetScreen() {
         )}
       </Card>
 
-      <LineItemSection kind="incomes" title="Income" itemLabel="income" items={data.incomes} placeholder="e.g. Paycheck" />
+      <LineItemSection kind="incomes" title="Income" itemLabel="income" items={recurring.incomes} placeholder="e.g. Paycheck" />
       <LineItemSection
         kind="fixedExpenses"
         title="Fixed expenses"
         itemLabel="fixed expense"
-        items={data.fixedExpenses}
+        items={recurring.fixedExpenses}
         placeholder="e.g. Rent"
       />
 
@@ -171,17 +171,32 @@ function LineItemSection({
   items: LineItem[];
   placeholder: string;
 }) {
-  const { addLineItem, removeLineItem } = useBudget();
+  const { addLineItem, updateLineItem, removeLineItem } = useBudget();
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
+  /** The item being edited in the fields below, or null when adding. */
+  const [editingId, setEditingId] = useState<string | null>(null);
   const parsed = parseMoney(amount);
   const valid = name.trim() !== '' && parsed !== null && parsed > 0;
 
-  const add = () => {
-    if (!valid) return;
-    addLineItem(kind, { name: name.trim(), amount: parsed });
+  const reset = () => {
+    setEditingId(null);
     setName('');
     setAmount('');
+  };
+
+  const save = () => {
+    if (!valid) return;
+    const item = { name: name.trim(), amount: parsed };
+    if (editingId) updateLineItem(kind, editingId, item);
+    else addLineItem(kind, item);
+    reset();
+  };
+
+  const edit = (item: LineItem) => {
+    setEditingId(item.id);
+    setName(item.name);
+    setAmount(String(item.amount));
   };
 
   return (
@@ -192,14 +207,24 @@ function LineItemSection({
           title={item.name}
           detail="Monthly"
           amount={formatMoney(item.amount)}
-          onRemove={() => removeLineItem(kind, item.id)}
+          onPress={() => edit(item)}
+          onRemove={() => {
+            if (item.id === editingId) reset();
+            removeLineItem(kind, item.id);
+          }}
         />
       ))}
       <View style={styles.inline}>
         <Field value={name} onChangeText={setName} placeholder={placeholder} style={{ flex: 1 }} />
         <MoneyField value={amount} onChangeText={setAmount} style={styles.amountInput} accessibilityLabel="Monthly amount" />
       </View>
-      <Button label={`Add ${itemLabel}`} variant="secondary" onPress={add} disabled={!valid} />
+      <Button
+        label={editingId ? `Save ${itemLabel}` : `Add ${itemLabel}`}
+        variant="secondary"
+        onPress={save}
+        disabled={!valid}
+      />
+      {editingId && <Button label="Cancel" variant="secondary" onPress={reset} />}
     </Card>
   );
 }

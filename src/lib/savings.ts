@@ -2,6 +2,7 @@ import {
   dailyBreakdown,
   getPeriod,
   isActiveGoal,
+  recurringFor,
   type BudgetData,
   type DayResult,
   type Goal,
@@ -17,7 +18,7 @@ export const INVESTMENT_SHARE = 0.5;
 
 export type MonthSavings = Period & {
   invested: number;
-  /** 10% of monthly income, scaled down for a first month that was only partly tracked. */
+  /** 10% of that month's own income, scaled down for a first month that was only partly tracked. */
   target: number;
   reached: boolean;
   /** The month containing today (still collecting). */
@@ -68,6 +69,7 @@ export type Savings = {
   period: Period;
   /** All money moved to goals so far (bought goals included), less what removed goals passed to investments. */
   goalFund: number;
+  /** The current month's income. */
   monthlyIncome: number;
   /** Tracked months, oldest first; the last one is the current month. */
   months: MonthSavings[];
@@ -226,14 +228,14 @@ export function computeSavings(data: BudgetData, history: DayResult[], today: IS
   const openShare = sum(openToday.map(current));
   const investPerDay = baseline * (openToday.length > 0 ? INVESTMENT_SHARE : 1);
 
-  const monthlyIncome = sum(data.incomes.map((i) => i.amount));
+  const incomeOf = (date: ISODate) => sum(recurringFor(data, date).incomes.map((i) => i.amount));
   const months: MonthSavings[] = [];
   const currentStart = getPeriod(today).start;
   let month = getPeriod(data.startedOn < today ? data.startedOn : today);
   for (let i = 0; i < 120; i++) {
     const tracked = data.startedOn > month.start ? data.startedOn : month.start;
     const trackedShare = (daysBetween(tracked, month.end) + 1) / month.totalDays;
-    const target = monthlyIncome * INVESTMENT_RATE * trackedShare;
+    const target = incomeOf(month.start) * INVESTMENT_RATE * trackedShare;
     let amount = 0;
     for (const [date, value] of investedByDay) if (date >= month.start && date <= month.end) amount += value;
     const isCurrent = month.start === currentStart;
@@ -282,7 +284,7 @@ export function computeSavings(data: BudgetData, history: DayResult[], today: IS
     periodGoals,
     period,
     goalFund,
-    monthlyIncome,
+    monthlyIncome: incomeOf(today),
     months,
     currentMonth: months[months.length - 1],
     activeGoals: active.map(progress),

@@ -72,9 +72,25 @@ export const isActiveGoal = (g: Goal) => !g.purchasedOn && !g.removedOn;
 
 export type ShareSnapshot = { from: ISODate; shares: Record<string, number> };
 
-export type BudgetData = {
+/** The recurring items for a month: per-month amounts. */
+export type RecurringLists = {
   incomes: LineItem[];
   fixedExpenses: LineItem[];
+};
+
+/**
+ * The full recurring lists for the month starting `from` (always a 1st) and every later month,
+ * until the next snapshot. Items keep their ids across snapshots.
+ */
+export type RecurringSnapshot = RecurringLists & { from: ISODate };
+
+export type BudgetData = {
+  /**
+   * Income and fixed expenses by month, oldest first, at most one per month. A change applies to
+   * the whole current month and later ones, so finished months keep their own amounts (ADR-0001).
+   * Change them only through `updateRecurring`.
+   */
+  recurring: RecurringSnapshot[];
   expenses: Expense[];
   /** First day the user tracked spending. Earlier days never count for or against rewards. */
   startedOn: ISODate;
@@ -94,8 +110,7 @@ export type BudgetData = {
 /** No income, expenses or goals yet, with tracking starting on `startedOn`. */
 export function emptyBudgetData(startedOn: ISODate): BudgetData {
   return {
-    incomes: [],
-    fixedExpenses: [],
+    recurring: [],
     expenses: [],
     startedOn,
     goals: [],
@@ -103,6 +118,35 @@ export function emptyBudgetData(startedOn: ISODate): BudgetData {
     celebratedMonths: [],
     celebratedGoals: [],
   };
+}
+
+const NO_RECURRING: RecurringLists = { incomes: [], fixedExpenses: [] };
+
+/**
+ * The recurring lists in effect for the month containing `date`: the latest snapshot from on or
+ * before that month. Months before the first snapshot use the first one.
+ */
+export function recurringFor(data: BudgetData, date: ISODate): RecurringLists {
+  const month = startOfMonth(date);
+  let found = data.recurring[0] ?? NO_RECURRING;
+  for (const snapshot of data.recurring) if (snapshot.from <= month) found = snapshot;
+  return found;
+}
+
+/**
+ * Applies `change` to the recurring lists of the month containing `today`, for that whole month
+ * and every later one up to the next snapshot (none in normal use). Replaces that month's
+ * snapshot, or adds one copied from the lists in effect, so there is at most one per month.
+ */
+export function updateRecurring(
+  data: BudgetData,
+  today: ISODate,
+  change: (lists: RecurringLists) => RecurringLists,
+): BudgetData {
+  const from = startOfMonth(today);
+  const { incomes, fixedExpenses } = change(recurringFor(data, today));
+  const recurring = [...data.recurring.filter((s) => s.from !== from), { from, incomes, fixedExpenses }];
+  return { ...data, recurring: recurring.sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0)) };
 }
 
 export type Period = {
@@ -171,16 +215,17 @@ const inPeriod = (e: Expense, period: Period) => e.date >= period.start && e.dat
  * Income, fixed expenses and what's left for spending in one period. Spread expenses dated inside
  * `period` are added to `fixed`.
  *
- * In the period where tracking started (`data.startedOn` after its first day), monthly income and
- * fixed expenses are prorated to the days from `startedOn` to the period's end, and only those
- * days (`activeStart` onward) get a budget. Periods before `startedOn` get nothing.
+ * Income and fixed expenses are the month's own (`recurringFor`). In the period where tracking
+ * started (`data.startedOn` after its first day), they are prorated to the days from `startedOn`
+ * to the period's end, and only those days (`activeStart` onward) get a budget. Periods before `startedOn` get nothing.
  */
 export function periodTotals(data: BudgetData, period: Period) {
   const activeStart = data.startedOn > period.start ? data.startedOn : period.start;
   const activeDays = Math.max(daysBetween(activeStart, period.end) + 1, 0);
   const share = activeDays / period.totalDays;
-  const monthlyIncome = sum(data.incomes.map((i) => i.amount));
-  const monthlyFixed = sum(data.fixedExpenses.map((i) => i.amount));
+  const { incomes, fixedExpenses } = recurringFor(data, period.start);
+  const monthlyIncome = sum(incomes.map((i) => i.amount));
+  const monthlyFixed = sum(fixedExpenses.map((i) => i.amount));
   const income = monthlyIncome * share;
   const spread = sum(
     data.expenses.filter((e) => expenseMode(e) === 'spread' && inPeriod(e, period)).map((e) => e.amount),

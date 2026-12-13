@@ -10,10 +10,10 @@ Part of the spec: `.scratch/calendar-months-and-variable-expenses/spec.md` (Recu
 
 **Status:** ready-for-agent
 
-- [ ] Income and fixed expenses are stored as month snapshots; the Budget tab edits the current month's lists through a single update path.
-- [ ] A month's amounts are those of the latest snapshot on or before it; months before the first snapshot use the first one; months after the latest use the latest.
-- [ ] Two edits in the same month produce one snapshot for that month, not two.
-- [ ] Each month's investment target is 10% of that month's own income, prorated in the first month.
-- [ ] Tests: a raise this month changes every day of this month and leaves last month's daily budgets, nets, investments and target unchanged; a fixed expense added this month doesn't exist last month; one deleted this month still exists last month.
-- [ ] CLAUDE.md describes the snapshot rule and that recurring changes must go through the update path.
-- [ ] `npm test`, `npx tsc --noEmit` and `npx expo lint` pass.
+- [x] Income and fixed expenses are stored as month snapshots; the Budget tab edits the current month's lists through a single update path.
+- [x] A month's amounts are those of the latest snapshot on or before it; months before the first snapshot use the first one; months after the latest use the latest.
+- [x] Two edits in the same month produce one snapshot for that month, not two.
+- [x] Each month's investment target is 10% of that month's own income, prorated in the first month.
+- [x] Tests: a raise this month changes every day of this month and leaves last month's daily budgets, nets, investments and target unchanged; a fixed expense added this month doesn't exist last month; one deleted this month still exists last month.
+- [x] CLAUDE.md describes the snapshot rule and that recurring changes must go through the update path.
+- [x] `npm test`, `npx tsc --noEmit` and `npx expo lint` pass.

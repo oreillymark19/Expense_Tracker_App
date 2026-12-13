@@ -6,23 +6,26 @@ import {
   emptyBudgetData,
   isActiveGoal,
   newId,
+  recurringFor,
+  updateRecurring,
   type BudgetData,
   type BudgetSummary,
   type Expense,
   type ExpenseMode,
   type Goal,
   type LineItem,
+  type RecurringLists,
 } from '@/lib/budget';
 import { addDays, todayISO } from '@/lib/dates';
 import { evenShares, rescaleShares } from '@/lib/savings';
 import { loadString, saveString } from '@/lib/storage';
 
 /** Data saved by earlier formats (under older keys) is ignored; there is no migration. */
-const STORAGE_KEY = 'budget-data-v3';
+const STORAGE_KEY = 'budget-data-v4';
 /** Developer tools only: days added to the real date. Ignored outside development builds. */
 const DAY_OFFSET_KEY = 'dev-day-offset-v1';
 
-export type LineItemKind = 'incomes' | 'fixedExpenses';
+export type LineItemKind = keyof RecurringLists;
 
 function loadData(): BudgetData {
   try {
@@ -42,6 +45,8 @@ function loadDayOffset(): number {
 type BudgetContextValue = {
   data: BudgetData;
   summary: BudgetSummary;
+  /** The current month's income and fixed expenses (what the Budget tab edits). */
+  recurring: RecurringLists;
   /** The app's current date: the real date, shifted by `dayOffset` in development. */
   today: string;
   /** The real calendar date. */
@@ -55,7 +60,14 @@ type BudgetContextValue = {
   updateExpense: (id: string, changes: Omit<Expense, 'id'>) => void;
   removeExpense: (id: string) => void;
   setExpenseMode: (id: string, mode: ExpenseMode) => void;
+  /** Adds a recurring item from the current month on; earlier months don't have it. */
   addLineItem: (kind: LineItemKind, item: Omit<LineItem, 'id'>) => void;
+  /**
+   * Changes a recurring item's name or amount for the whole current month and later months
+   * (keeping its id); earlier months keep the old values.
+   */
+  updateLineItem: (kind: LineItemKind, id: string, changes: Omit<LineItem, 'id'>) => void;
+  /** Removes a recurring item from the current month on; earlier months keep it. */
   removeLineItem: (kind: LineItemKind, id: string) => void;
   /**
    * Sets the day tracking started (prorating its month). The Budget tab only offers dates in
@@ -103,6 +115,20 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  /**
+   * The one update path for income and fixed expenses: the change applies to the whole current
+   * month and every later month, and earlier months keep their own lists (ADR-0001).
+   */
+  const updateLists = (change: (lists: RecurringLists) => RecurringLists) =>
+    setData((d) => {
+      const next = updateRecurring(d, today, change);
+      // Setting up a budget from nothing starts tracking today, so the first month is prorated
+      // to the days left in it rather than counting from whenever the app was first opened.
+      const wasEmpty = !hasRecurring(recurringFor(d, today)) && d.expenses.length === 0;
+      const setUp = wasEmpty && hasRecurring(recurringFor(next, today));
+      return setUp ? { ...next, startedOn: today } : next;
+    });
+
   /** Applies a goal change and records the resulting shares as taking effect today. */
   const updateGoals = (change: (d: BudgetData) => BudgetData) =>
     setData((d) => {
@@ -124,6 +150,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     },
     replaceData: (next) => setData(next),
     summary: computeBudget(data, today),
+    recurring: recurringFor(data, today),
     updateExpense: (id, changes) =>
       setData((d) => ({
         ...d,
@@ -147,18 +174,14 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         ),
       })),
     addLineItem: (kind, item) =>
-      setData((d) => {
-        // Setting up a budget from nothing starts tracking today, so the first month is prorated
-        // to the days left in it rather than counting from whenever the app was first opened.
-        const empty = d.incomes.length === 0 && d.fixedExpenses.length === 0 && d.expenses.length === 0;
-        return {
-          ...d,
-          [kind]: [...d[kind], { ...item, id: newId() }],
-          startedOn: empty ? today : d.startedOn,
-        };
-      }),
+      updateLists((lists) => ({ ...lists, [kind]: [...lists[kind], { ...item, id: newId() }] })),
+    updateLineItem: (kind, id, changes) =>
+      updateLists((lists) => ({
+        ...lists,
+        [kind]: lists[kind].map((i) => (i.id === id ? { ...changes, id } : i)),
+      })),
     removeLineItem: (kind, id) =>
-      setData((d) => ({ ...d, [kind]: d[kind].filter((i) => i.id !== id) })),
+      updateLists((lists) => ({ ...lists, [kind]: lists[kind].filter((i) => i.id !== id) })),
     setStartedOn: (date) => setData((d) => ({ ...d, startedOn: date })),
     addGoal: (goal) =>
       updateGoals((d) =>
@@ -193,6 +216,10 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
   };
 
   return <BudgetContext value={value}>{children}</BudgetContext>;
+}
+
+function hasRecurring({ incomes, fixedExpenses }: RecurringLists): boolean {
+  return incomes.length > 0 || fixedExpenses.length > 0;
 }
 
 function sharesById(goals: Goal[]): Record<string, number> {

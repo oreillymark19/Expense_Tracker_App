@@ -5,7 +5,6 @@ import {
   computeBudget,
   isActiveGoal,
   newId,
-  toMonthlyItems,
   type BudgetData,
   type BudgetSettings,
   type BudgetSummary,
@@ -18,7 +17,8 @@ import { addDays, todayISO } from '@/lib/dates';
 import { evenShares, rescaleShares } from '@/lib/savings';
 import { loadString, saveString } from '@/lib/storage';
 
-const STORAGE_KEY = 'budget-data-v1';
+/** Data saved by earlier formats (under older keys) is ignored; there is no migration. */
+const STORAGE_KEY = 'budget-data-v2';
 /** Developer tools only: days added to the real date. Ignored outside development builds. */
 const DAY_OFFSET_KEY = 'dev-day-offset-v1';
 
@@ -39,40 +39,11 @@ function defaultData(): BudgetData {
 }
 
 function loadData(): BudgetData {
-  const fallback = defaultData();
   try {
     const raw = loadString(STORAGE_KEY);
-    if (!raw) return fallback;
-    const parsed = JSON.parse(raw) as Partial<BudgetData>;
-    const expenses = parsed.expenses ?? [];
-    // Data saved before `startedOn` existed: treat the first logged expense as the start.
-    const earliest = expenses.reduce((min, e) => (e.date < min ? e.date : min), fallback.startedOn);
-    const startedOn = parsed.startedOn ?? earliest;
-    // Goals saved before shares existed: split evenly (bought ones too, so they keep the money
-    // they collected before purchase), counting from the start.
-    const goals = parsed.goals ?? [];
-    const shares = evenShares(goals.length);
-    const migratedGoals = goals.map((g, i) => ({
-      ...g,
-      share: g.share ?? shares[i],
-      createdOn: g.createdOn ?? startedOn,
-    }));
-    return {
-      // Everything is monthly now: older data's `periodType` / `biweeklyAnchor` are dropped and
-      // every-2-weeks items are converted to monthly amounts.
-      settings: { monthStartDay: parsed.settings?.monthStartDay ?? fallback.settings.monthStartDay },
-      incomes: toMonthlyItems(parsed.incomes ?? []),
-      fixedExpenses: toMonthlyItems(parsed.fixedExpenses ?? []),
-      expenses,
-      startedOn,
-      goals: migratedGoals,
-      // Before share history existed, today's shares applied to every day.
-      shareHistory: parsed.shareHistory ?? (goals.length ? [{ from: startedOn, shares: sharesById(migratedGoals) }] : []),
-      celebratedMonths: parsed.celebratedMonths ?? [],
-      celebratedGoals: parsed.celebratedGoals ?? [],
-    };
+    return raw ? (JSON.parse(raw) as BudgetData) : defaultData();
   } catch {
-    return fallback;
+    return defaultData();
   }
 }
 
@@ -166,9 +137,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       setDayOffsetState(offset);
       saveString(DAY_OFFSET_KEY, String(offset));
     },
-    // Backups can predate monthly-only amounts, so convert them the same way loading does.
-    replaceData: (next) =>
-      setData({ ...next, incomes: toMonthlyItems(next.incomes), fixedExpenses: toMonthlyItems(next.fixedExpenses) }),
+    replaceData: (next) => setData(next),
     summary: computeBudget(data, today),
     updateExpense: (id, changes) =>
       setData((d) => ({

@@ -25,10 +25,10 @@ Tests use Vitest and sit next to the code as `*.test.ts`. They go through one se
 ## Architecture
 
 **Budget math, `src/lib/budget.ts`.** `computeBudget(data, today)` is a pure function and the single source of truth for every number on screen:
-- Line item `amount`s are per month. Older stored items with `frequency: 'biweekly'` are converted once by `toMonthlyItems` (× 26 ÷ 12), in `loadData` and `replaceData`.
+- Line item `amount`s are per month.
 - `dailyAllowance = (discretionary − spent before today) / days remaining including today`. Spending already in the period automatically lowers or raises later days.
 - **First month is prorated.** In the period containing `startedOn`, `periodTotals` scales monthly income and fixed expenses by `activeDays / totalDays` (days from `startedOn` to the period's end), and `dailyBreakdown` gives days before `activeStart` no money (allowance/baseline/net 0, untracked). Daily averages divide by `activeDays`, never `totalDays`. Adding the first income or fixed expense while incomes, fixed expenses and expenses are all empty resets `startedOn` to today, so setting up mid-month starts the proration from that day. The user can also move it with the "Started tracking on" stepper on the Budget tab (`setStartedOn`), limited to the current period, up to today and never past the earliest logged expense (an expense before `startedOn` would silently stop counting).
-- `getPeriod` derives the monthly period from `settings.monthStartDay` (1–28), the only setting. `loadData` drops the old `periodType` / `biweeklyAnchor` fields from stored data.
+- `getPeriod` derives the monthly period from `settings.monthStartDay` (1–28), the only setting.
 - Expenses with `excluded: true` (one-off big purchases) are listed but filtered out of **every** calculation (`countedIn`). New math must go through that filter too.
 - Expenses with `spread: true` are not day spending. `periodTotals(data, period)` includes them in that period's `fixed` (for display and for `computeBudget`). `dailyBreakdown` takes each one out at the start of its own day, so its cost is split from that day through the period's end and earlier days' budgets and rewards don't change. Use `expenseMode(e)` (`daily` | `spread` | `excluded`; `excluded` wins) instead of reading the two flags directly.
 - `dailyBreakdown(data, period, today)` replays a period day by day, giving each day's budget (`allowance`), counted spending, and a status of saved, over, today, future, or untracked. The Pay Period tab, rewards and savings all use it.
@@ -59,10 +59,7 @@ Tests use Vitest and sit next to the code as `*.test.ts`. They go through one se
 - Screens read state through `useBudget()`, which also exposes `summary` (the `computeBudget` result) and `today`.
 - `today` is refreshed whenever the app returns to the foreground and every 60 s, so the day rolls over without a restart.
 - In development, `today` is the real date plus `dayOffset`, persisted under `dev-day-offset-v1`. Outside `__DEV__` the offset is always 0. Anything date-based must use `today` from the context, never `todayISO()` directly.
-- All data is saved as one JSON blob under the key `budget-data-v1`. `loadData` merges stored data over defaults. If you change the shape, keep old data loading correctly or migrate under a new key:
-  - `Expense.location` and `Expense.excluded` are optional because older entries lack them.
-  - Data saved before `startedOn` existed falls back to the earliest expense date.
-  - `goals`, `celebratedMonths` and `celebratedGoals` default to empty arrays. Goals saved without `share` / `createdOn` get even shares and `startedOn`; a missing `shareHistory` gets one snapshot from `startedOn`.
+- All data is saved as one JSON blob under the key `budget-data-v2`. `loadData` reads it as the current shape, or uses empty defaults when there is none. There are no migrations: data saved under older keys is ignored. Until the app has real users, a shape change can simply move to a new key; after that, old data must keep loading or be migrated.
 
 **Persistence, `src/lib/storage.ts` / `storage.web.ts`.**
 - Native: `expo-sqlite/kv-store`, synchronous.
@@ -80,7 +77,7 @@ Tests use Vitest and sit next to the code as `*.test.ts`. They go through one se
 
 **UI.**
 - Shared primitives (`Screen`, `Card`, `Row`, `Field`, `MoneyField`, `Segmented`, `Button`, `ItemRow`) are in `src/components/budget-ui.tsx`. Text and plain views use `ThemedText` (`type` variant + `themeColor` key into the palette) and `ThemedView` from the template, rather than raw `Text`/`View` with hand-picked colors.
-- **Developer tools** (`src/components/dev-tools.tsx`) sit at the bottom of the Budget tab when `__DEV__` is true. They can move the date (optionally logging spending on each skipped day), load scenarios from `src/lib/dev-scenarios.ts`, replay celebrations, and back up or restore data (`dev-backup-v1`; backed up automatically before the first change). `Screen` shows a red banner while the date is simulated.
+- **Developer tools** (`src/components/dev-tools.tsx`) sit at the bottom of the Budget tab when `__DEV__` is true. They can move the date (optionally logging spending on each skipped day), load scenarios from `src/lib/dev-scenarios.ts`, replay celebrations, and back up or restore data (`dev-backup-v2`; backed up automatically before the first change). `Screen` shows a red banner while the date is simulated.
 - Colors come from `Colors` in `src/constants/theme.ts`, read through `useTheme()`. The app is always dark (`userInterfaceStyle: "dark"`): both schemes point at one "dusk" palette (indigo surfaces; marigold `accent` for actions, mint `positive`, coral `negative`). Keep those three meanings.
 - Titles and money amounts use Bricolage Grotesque (`Display` in theme.ts, loaded with `useFonts` in the root layout). Each weight is its own family: set `fontFamily: Display.x` and no `fontWeight`.
 - Money is formatted by `formatMoney` / `formatWholeMoney` with a hard-coded "$": a currency `Intl` formatter shows "US$" on phones set to non-US regions.

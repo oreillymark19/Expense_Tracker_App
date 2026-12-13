@@ -7,23 +7,13 @@ export type LineItem = {
   amount: number;
 };
 
-/**
- * Line items as stored by older versions, which could be paid every 2 weeks: those are converted
- * to their monthly amount (× 26 ÷ 12, rounded to the cent) and the `frequency` field is dropped.
- */
-export function toMonthlyItems(items: (LineItem & { frequency?: string })[]): LineItem[] {
-  return items.map(({ frequency, ...item }) =>
-    frequency === 'biweekly' ? { ...item, amount: Math.round((item.amount * 26 * 100) / 12) / 100 } : item,
-  );
-}
-
 export type Expense = {
   id: string;
   date: ISODate;
   amount: number;
   /** Description of the purchase. */
   note: string;
-  /** Where the money was spent (optional; missing on older entries). */
+  /** Where the money was spent (optional). */
   location?: string;
   /**
    * Shown in lists but left out of every budget calculation

@@ -11,7 +11,8 @@ import { buildScenario, SCENARIOS, type ScenarioId } from '@/lib/dev-scenarios';
 import { loadString, saveString } from '@/lib/storage';
 import { useBudget } from '@/state/budget-context';
 
-const BACKUP_KEY = 'dev-backup-v1';
+/** Backups made under an older data format (older keys) are ignored. */
+const BACKUP_KEY = 'dev-backup-v2';
 
 type Backup = { savedAt: string; data: BudgetData };
 

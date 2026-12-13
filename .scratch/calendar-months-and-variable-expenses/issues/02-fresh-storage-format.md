@@ -8,9 +8,9 @@ Part of the spec: `.scratch/calendar-months-and-variable-expenses/spec.md` (Stor
 
 **Status:** ready-for-agent
 
-- [ ] Budget data is saved and loaded under a new key; the old key is never read.
-- [ ] The dev backup uses a new key, so an old-format backup can't be restored.
-- [ ] The loader no longer converts biweekly line items, strips old period fields, falls back to the earliest expense for the tracking start, fills in missing goal shares or created-on dates, or builds a missing share history.
-- [ ] A fresh install starts with empty defaults; data saved by this version loads back unchanged after a reload (checked by hand on web).
-- [ ] CLAUDE.md no longer describes the removed legacy loading rules.
-- [ ] `npx tsc --noEmit` and `npx expo lint` pass.
+- [x] Budget data is saved and loaded under a new key; the old key is never read.
+- [x] The dev backup uses a new key, so an old-format backup can't be restored.
+- [x] The loader no longer converts biweekly line items, strips old period fields, falls back to the earliest expense for the tracking start, fills in missing goal shares or created-on dates, or builds a missing share history.
+- [x] A fresh install starts with empty defaults; data saved by this version loads back unchanged after a reload (checked by hand on web).
+- [x] CLAUDE.md no longer describes the removed legacy loading rules.
+- [x] `npx tsc --noEmit` and `npx expo lint` pass.

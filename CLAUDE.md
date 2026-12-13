@@ -17,9 +17,10 @@ npx expo start                 # dev server (press w for web)
 npx expo start --web --port 8099
 npx tsc --noEmit               # typecheck
 npx expo lint                  # lint
+npm test                       # Vitest, single run
 ```
 
-There is no test runner. Everything in `src/lib/` except `storage*.ts` (`budget`, `dates`, `rewards`, `savings`, `dev-scenarios`) is plain TypeScript with no React Native imports, so its math can be checked with a throwaway script: `node --experimental-strip-types`, with the relative imports rewritten to `.ts`. Keep those files free of RN imports.
+Tests use Vitest and sit next to the code as `*.test.ts`. They go through one seam: the pure budget functions (`computeBudget`, `dailyBreakdown`, `computeRewards`, `computeSavings`), given a `BudgetData` fixture and a `today` date, asserting only on what they return, with expected values worked out by hand. The React context, storage and screens are checked by hand. Everything in `src/lib/` except `storage*.ts` (`budget`, `dates`, `rewards`, `savings`, `dev-scenarios`) is plain TypeScript with no React Native imports, which is what lets Vitest run it without mocks. Keep those files free of RN imports.
 
 ## Architecture
 

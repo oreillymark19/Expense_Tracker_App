@@ -61,8 +61,8 @@ export function InvestmentCard({ savings }: { savings: Savings }) {
         {formatMoney(savings.periodInvested)}
       </ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
-        This pay period ({formatShortDate(savings.period.start)} – {formatShortDate(savings.period.end)}). It
-        starts again from $0 when the next period begins.
+        This month ({formatShortDate(savings.period.start)} – {formatShortDate(savings.period.end)}). It
+        starts again from $0 when the next month begins.
       </ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
         Half of every dollar you don&apos;t spend is moved here at the end of each day, plus the

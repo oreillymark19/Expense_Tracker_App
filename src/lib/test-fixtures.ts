@@ -1,4 +1,4 @@
-import type { BudgetData, Expense, Goal } from './budget';
+import { emptyBudgetData, type BudgetData, type Expense, type Goal } from './budget';
 import type { ISODate } from './dates';
 
 /**
@@ -7,15 +7,9 @@ import type { ISODate } from './dates';
  */
 export function juneAt100PerDay(overrides: Partial<BudgetData> = {}): BudgetData {
   return {
-    settings: { monthStartDay: 1 },
+    ...emptyBudgetData('2026-06-01'),
     incomes: [{ id: 'pay', name: 'Pay', amount: 4000 }],
     fixedExpenses: [{ id: 'rent', name: 'Rent', amount: 1000 }],
-    expenses: [],
-    startedOn: '2026-06-01',
-    goals: [],
-    shareHistory: [],
-    celebratedMonths: [],
-    celebratedGoals: [],
     ...overrides,
   };
 }

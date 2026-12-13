@@ -1,4 +1,4 @@
-import { addDays, daysBetween, parseISODate, toISODate, type ISODate } from './dates';
+import { addDays, daysBetween, endOfMonth, startOfMonth, type ISODate } from './dates';
 
 /** A recurring income or fixed expense. `amount` is per month. */
 export type LineItem = {
@@ -72,13 +72,7 @@ export const isActiveGoal = (g: Goal) => !g.purchasedOn && !g.removedOn;
 
 export type ShareSnapshot = { from: ISODate; shares: Record<string, number> };
 
-export type BudgetSettings = {
-  /** Pay periods are always monthly and start on this day of the month (1–28). */
-  monthStartDay: number;
-};
-
 export type BudgetData = {
-  settings: BudgetSettings;
   incomes: LineItem[];
   fixedExpenses: LineItem[];
   expenses: Expense[];
@@ -96,6 +90,20 @@ export type BudgetData = {
   /** Ids of goals whose completion was already celebrated. */
   celebratedGoals: string[];
 };
+
+/** No income, expenses or goals yet, with tracking starting on `startedOn`. */
+export function emptyBudgetData(startedOn: ISODate): BudgetData {
+  return {
+    incomes: [],
+    fixedExpenses: [],
+    expenses: [],
+    startedOn,
+    goals: [],
+    shareHistory: [],
+    celebratedMonths: [],
+    celebratedGoals: [],
+  };
+}
 
 export type Period = {
   start: ISODate;
@@ -139,23 +147,19 @@ export type BudgetSummary = {
   tomorrowAllowance: number | null;
 };
 
-/** The monthly pay period containing `today`, starting on `settings.monthStartDay`. */
-export function getPeriod(today: ISODate, settings: BudgetSettings): Period {
-  const day = settings.monthStartDay;
-  const t = parseISODate(today);
-  const monthOffset = t.getDate() >= day ? 0 : -1;
-  const startDate = new Date(t.getFullYear(), t.getMonth() + monthOffset, day);
-  const start = toISODate(startDate);
-  const end = addDays(toISODate(new Date(startDate.getFullYear(), startDate.getMonth() + 1, day)), -1);
+/** The calendar month containing `date`, from its 1st to its last day. */
+export function getPeriod(date: ISODate): Period {
+  const start = startOfMonth(date);
+  const end = endOfMonth(date);
   return { start, end, totalDays: daysBetween(start, end) + 1 };
 }
 
-export function previousPeriod(period: Period, settings: BudgetSettings): Period {
-  return getPeriod(addDays(period.start, -1), settings);
+export function previousPeriod(period: Period): Period {
+  return getPeriod(addDays(period.start, -1));
 }
 
-export function nextPeriod(period: Period, settings: BudgetSettings): Period {
-  return getPeriod(addDays(period.end, 1), settings);
+export function nextPeriod(period: Period): Period {
+  return getPeriod(addDays(period.end, 1));
 }
 
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
@@ -202,7 +206,7 @@ function countedIn(data: BudgetData, period: Period): Expense[] {
 }
 
 export function computeBudget(data: BudgetData, today: ISODate): BudgetSummary {
-  const period = getPeriod(today, data.settings);
+  const period = getPeriod(today);
   const { income, fixed, spread, discretionary, activeDays } = periodTotals(data, period);
 
   const counted = countedIn(data, period);

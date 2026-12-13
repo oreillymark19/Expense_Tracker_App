@@ -81,11 +81,6 @@ export type Savings = {
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 const EPSILON = 0.005;
 
-/** The month containing `date`. Months start on the budget's `monthStartDay`. */
-export function monthOf(date: ISODate, data: BudgetData): Period {
-  return getPeriod(date, data.settings);
-}
-
 type ShareOf = (goal: Goal) => number;
 
 /** Each goal's share on `date`: the latest snapshot from on or before it, else the goal's current share. */
@@ -220,7 +215,7 @@ export function computeSavings(data: BudgetData, history: DayResult[], today: IS
   moveRemovedUntil(today);
 
   // Best case from here on: nothing more spent, so every day adds its full baseline.
-  const period = getPeriod(today, data.settings);
+  const period = getPeriod(today);
   const inPeriod = (byDay: Map<ISODate, number>) =>
     sum([...byDay].filter(([date]) => date >= period.start && date <= period.end).map(([, value]) => value));
   const periodInvested = inPeriod(investedByDay);
@@ -233,8 +228,8 @@ export function computeSavings(data: BudgetData, history: DayResult[], today: IS
 
   const monthlyIncome = sum(data.incomes.map((i) => i.amount));
   const months: MonthSavings[] = [];
-  const currentStart = monthOf(today, data).start;
-  let month = monthOf(data.startedOn < today ? data.startedOn : today, data);
+  const currentStart = getPeriod(today).start;
+  let month = getPeriod(data.startedOn < today ? data.startedOn : today);
   for (let i = 0; i < 120; i++) {
     const tracked = data.startedOn > month.start ? data.startedOn : month.start;
     const trackedShare = (daysBetween(tracked, month.end) + 1) / month.totalDays;
@@ -254,7 +249,7 @@ export function computeSavings(data: BudgetData, history: DayResult[], today: IS
       maxStillPossible,
     });
     if (isCurrent) break;
-    month = monthOf(addDays(month.end, 1), data);
+    month = getPeriod(addDays(month.end, 1));
   }
 
   const progress = (goal: Goal): GoalProgress => {

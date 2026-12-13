@@ -18,7 +18,7 @@ export default function AppTabs() {
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="period">
-        <NativeTabs.Trigger.Label>Pay Period</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>Month</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="calendar" md="calendar_month" />
       </NativeTabs.Trigger>
 

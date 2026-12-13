@@ -1,8 +1,41 @@
 import { describe, expect, it } from 'vitest';
 
-import { computeBudget, dailyBreakdown } from './budget';
+import { computeBudget, dailyBreakdown, getPeriod, nextPeriod, previousPeriod } from './budget';
 import type { ISODate } from './dates';
 import { expense, juneAt100PerDay as june } from './test-fixtures';
+
+describe('months', () => {
+  it('runs from the 1st to the last day of the calendar month containing a date', () => {
+    expect(getPeriod('2026-06-15')).toEqual({ start: '2026-06-01', end: '2026-06-30', totalDays: 30 });
+  });
+
+  it('includes its own 1st and last day', () => {
+    const july = { start: '2026-07-01', end: '2026-07-31', totalDays: 31 };
+
+    expect(getPeriod('2026-07-01')).toEqual(july);
+    expect(getPeriod('2026-07-31')).toEqual(july);
+  });
+
+  it('gives February 29 days in a leap year and 28 otherwise', () => {
+    expect(getPeriod('2028-02-10')).toEqual({ start: '2028-02-01', end: '2028-02-29', totalDays: 29 });
+    expect(getPeriod('2026-02-10')).toEqual({ start: '2026-02-01', end: '2026-02-28', totalDays: 28 });
+  });
+
+  it('steps to the previous and next month across a year boundary', () => {
+    const december = getPeriod('2026-12-20');
+    const january = getPeriod('2027-01-05');
+
+    expect(nextPeriod(december)).toEqual({ start: '2027-01-01', end: '2027-01-31', totalDays: 31 });
+    expect(previousPeriod(january)).toEqual({ start: '2026-12-01', end: '2026-12-31', totalDays: 31 });
+  });
+
+  it("divides discretionary money by the month's own number of days", () => {
+    // The June fixture moved to February 2026, which has 28 days: $3,800 − $1,000 = $2,800, so $100 a day.
+    const february = june({ incomes: [{ id: 'pay', name: 'Pay', amount: 3800 }], startedOn: '2026-02-01' });
+
+    expect(computeBudget(february, '2026-02-01').standardToday).toBe(100);
+  });
+});
 
 describe('current-month summary', () => {
   it('gives discretionary money and an even standard budget for a simple month', () => {

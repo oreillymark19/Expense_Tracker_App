@@ -202,7 +202,7 @@ const MODE_LABEL: Record<ExpenseMode, string> = { daily: 'Daily', spread: 'Sprea
 
 /**
  * A list row with a trailing remove button and, optionally, a chip that cycles an expense through
- * daily → spread over the period → excluded.
+ * daily → spread over the rest of the month → excluded.
  */
 export function ItemRow({
   title,

@@ -26,6 +26,19 @@ export function addDays(value: ISODate, days: number): ISODate {
   return toISODate(new Date(d.getFullYear(), d.getMonth(), d.getDate() + days));
 }
 
+/** The 1st of the calendar month containing `value`. */
+export function startOfMonth(value: ISODate): ISODate {
+  const d = parseISODate(value);
+  return toISODate(new Date(d.getFullYear(), d.getMonth(), 1));
+}
+
+/** The last day of the calendar month containing `value`. */
+export function endOfMonth(value: ISODate): ISODate {
+  const d = parseISODate(value);
+  // Day 0 of the next month is the last day of this one.
+  return toISODate(new Date(d.getFullYear(), d.getMonth() + 1, 0));
+}
+
 /** Whole days from `from` to `to` (negative if `to` is earlier). DST-safe. */
 export function daysBetween(from: ISODate, to: ISODate): number {
   const [ay, am, ad] = from.split('-').map(Number);

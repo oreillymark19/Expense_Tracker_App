@@ -47,4 +47,15 @@ describe('savings', () => {
     expect(savings.activeGoals[0].funded).toBe(1000);
     expect(savings.periodInvested).toBe(0);
   });
+
+  it('groups investments by calendar month, each identified by its 1st', () => {
+    // June's 30 days invest $2,000 (see above); July 1 to 3 is the current month so far.
+    const savings = savingsOn(juneWithGoals([bike]), '2026-07-04');
+
+    expect(savings.months.map((m) => [m.start, m.end])).toEqual([
+      ['2026-06-01', '2026-06-30'],
+      ['2026-07-01', '2026-07-31'],
+    ]);
+    expect(savings.months[0].invested).toBe(2000);
+  });
 });

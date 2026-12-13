@@ -27,7 +27,7 @@ export function AddExpenseSheet({
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { data, summary, today, addExpense, updateExpense, removeExpense } = useBudget();
+  const { summary, today, addExpense, updateExpense, removeExpense } = useBudget();
   const editing = expense !== undefined;
 
   const [amount, setAmount] = useState(expense ? String(expense.amount) : '');
@@ -48,11 +48,11 @@ export function AddExpenseSheet({
   const isSheet = Platform.OS === 'ios';
   // A spread expense is split from its own day through the end of its period.
   const expenseDate = editing ? date : day === 'yesterday' ? yesterday : today;
-  const spreadDays = isValidISODate(expenseDate) ? daysBetween(expenseDate, getPeriod(expenseDate, data.settings).end) + 1 : 1;
+  const spreadDays = isValidISODate(expenseDate) ? daysBetween(expenseDate, getPeriod(expenseDate).end) + 1 : 1;
   const perDay = valid ? ` (about ${formatMoney(parsed / spreadDays)} a day)` : '';
   const modeHelp: Record<ExpenseMode, string> = {
     daily: "Comes out of this day's budget.",
-    spread: `Added to this period's fixed expenses and split evenly over the ${spreadDays} ${spreadDays === 1 ? 'day' : 'days'} from its date to the end of the period${perDay}.`,
+    spread: `Added to this month's fixed expenses and split evenly over the ${spreadDays} ${spreadDays === 1 ? 'day' : 'days'} from its date to the end of the month${perDay}.`,
     excluded: "For big one-off purchases, like a flight. It's still listed but never counts toward your budget or savings.",
   };
 
@@ -167,7 +167,7 @@ export function AddExpenseSheet({
               onChange={setMode}
               options={[
                 { value: 'daily', label: 'Daily' },
-                { value: 'spread', label: 'Whole period' },
+                { value: 'spread', label: 'Rest of month' },
                 { value: 'excluded', label: 'Excluded' },
               ]}
             />

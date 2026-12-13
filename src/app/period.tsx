@@ -24,11 +24,11 @@ import { useBudget } from '@/state/budget-context';
 export default function PayPeriodScreen() {
   const theme = useTheme();
   const { data, summary, today, removeExpense, setExpenseMode } = useBudget();
-  /** Start date of the period being viewed; null means the current period. */
+  /** Start date of the month being viewed; null means the current month. */
   const [viewing, setViewing] = useState<string | null>(null);
   const [editing, setEditing] = useState<Expense | null>(null);
 
-  const period = viewing ? getPeriod(viewing, data.settings) : summary.period;
+  const period = viewing ? getPeriod(viewing) : summary.period;
   const isCurrent = period.start === summary.period.start;
   const earliest = data.expenses.reduce((min, e) => (e.date < min ? e.date : min), data.startedOn);
   const canGoBack = period.start > earliest;
@@ -49,28 +49,28 @@ export default function PayPeriodScreen() {
   const go = (start: string | null) => setViewing(start === summary.period.start ? null : start);
 
   return (
-    <Screen title="Pay Period" subtitle={isCurrent ? 'Current period' : 'Past period'}>
+    <Screen title="Month" subtitle={isCurrent ? 'Current month' : 'Past month'}>
       <View style={styles.switcher}>
         <NavButton
           label="‹"
-          accessibilityLabel="Previous period"
+          accessibilityLabel="Previous month"
           disabled={!canGoBack}
-          onPress={() => go(previousPeriod(period, data.settings).start)}
+          onPress={() => go(previousPeriod(period).start)}
         />
         <ThemedText type="smallBold" style={{ fontSize: 16 }}>
           {formatShortDate(period.start)} – {formatShortDate(period.end)}
         </ThemedText>
         <NavButton
           label="›"
-          accessibilityLabel="Next period"
+          accessibilityLabel="Next month"
           disabled={isCurrent}
-          onPress={() => go(nextPeriod(period, data.settings).start)}
+          onPress={() => go(nextPeriod(period).start)}
         />
       </View>
 
       <Card title="Summary">
         {isCurrent && <Row label="Days left (incl. today)" value={String(summary.daysRemaining)} />}
-        <Row label="Discretionary for period" value={formatMoney(discretionary)} />
+        <Row label="Discretionary for month" value={formatMoney(discretionary)} />
         <Row label="Spent" value={formatMoney(spent)} />
         <Row
           label={isCurrent ? 'Remaining' : 'Left over'}
@@ -79,7 +79,7 @@ export default function PayPeriodScreen() {
         />
         <Row label="Even daily average" value={formatMoney(activeDays > 0 ? discretionary / activeDays : 0)} />
         {prorated && (
-          <Row label="Prorated (you started mid-period)" value={`${activeDays} of ${period.totalDays} days`} />
+          <Row label="Prorated (you started mid-month)" value={`${activeDays} of ${period.totalDays} days`} />
         )}
         {isCurrent && summary.tomorrowAllowance !== null && (
           <Row label="Tomorrow's budget if you stop now" value={formatMoney(summary.tomorrowAllowance)} />
@@ -91,7 +91,7 @@ export default function PayPeriodScreen() {
             valueColor={savedDays === finishedDays ? theme.positive : undefined}
           />
         )}
-        {spread > 0 && <Row label="Spread over period (included above)" value={formatMoney(spread)} />}
+        {spread > 0 && <Row label="Spread over month (included above)" value={formatMoney(spread)} />}
         {notCounted > 0 && <Row label="Excluded" value={formatMoney(notCounted)} />}
       </Card>
 

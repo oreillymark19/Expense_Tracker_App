@@ -5,14 +5,14 @@ import { Button, Card, MoneyField, Row } from '@/components/budget-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { formatMoney, parseMoney, type BudgetData } from '@/lib/budget';
+import { emptyBudgetData, formatMoney, parseMoney, type BudgetData } from '@/lib/budget';
 import { addDays, daysBetween, formatLongDate } from '@/lib/dates';
-import { buildScenario, SCENARIOS, type ScenarioId } from '@/lib/dev-scenarios';
+import { buildScenario, scenarioAvailable, SCENARIOS, type ScenarioId } from '@/lib/dev-scenarios';
 import { loadString, saveString } from '@/lib/storage';
 import { useBudget } from '@/state/budget-context';
 
 /** Backups made under an older data format (older keys) are ignored. */
-const BACKUP_KEY = 'dev-backup-v2';
+const BACKUP_KEY = 'dev-backup-v3';
 
 type Backup = { savedAt: string; data: BudgetData };
 
@@ -102,11 +102,11 @@ export function DevTools() {
           <Tool label="Next day ▶" onPress={() => advance(1)} />
           <Tool label="+7 days" onPress={() => advance(7)} />
           <Tool
-            label="To period end"
+            label="To month end"
             disabled={toPeriodEnd <= 0}
             onPress={() => advance(toPeriodEnd)}
           />
-          <Tool label="Next period" onPress={() => advance(toPeriodEnd + 1)} />
+          <Tool label="Next month" onPress={() => advance(toPeriodEnd + 1)} />
           <Tool label="Real date" disabled={dayOffset === 0} onPress={() => setDayOffset(0)} />
         </View>
       </View>
@@ -124,7 +124,7 @@ export function DevTools() {
                 {s.description}
               </ThemedText>
             </View>
-            <Tool label="Load" onPress={() => loadScenario(s.id)} />
+            <Tool label="Load" disabled={!scenarioAvailable(s.id, today)} onPress={() => loadScenario(s.id)} />
           </View>
         ))}
       </View>
@@ -158,7 +158,7 @@ export function DevTools() {
                 return;
               }
               ensureBackup();
-              replaceData(emptyData(today));
+              replaceData(emptyBudgetData(today));
               setConfirmErase(false);
             }}
           />
@@ -166,20 +166,6 @@ export function DevTools() {
       </View>
     </Card>
   );
-}
-
-function emptyData(today: string): BudgetData {
-  return {
-    settings: { monthStartDay: 1 },
-    incomes: [],
-    fixedExpenses: [],
-    expenses: [],
-    startedOn: today,
-    goals: [],
-    shareHistory: [],
-    celebratedMonths: [],
-    celebratedGoals: [],
-  };
 }
 
 function Tool({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {

@@ -25,7 +25,7 @@ export default function AppTabs() {
             <TabButton>Today</TabButton>
           </TabTrigger>
           <TabTrigger name="period" href="/period" asChild>
-            <TabButton>Pay Period</TabButton>
+            <TabButton>Month</TabButton>
           </TabTrigger>
           <TabTrigger name="rewards" href="/rewards" asChild>
             <TabButton>Rewards</TabButton>

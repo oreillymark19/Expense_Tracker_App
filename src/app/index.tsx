@@ -47,9 +47,9 @@ export default function TodayScreen() {
       <Card style={styles.tomorrow}>
         {tomorrow === null ? (
           <>
-            <ThemedText type="smallBold">Last day of this pay period</ThemedText>
+            <ThemedText type="smallBold">Last day of this month</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
-              A new period starts tomorrow.
+              A new month starts tomorrow.
             </ThemedText>
           </>
         ) : (

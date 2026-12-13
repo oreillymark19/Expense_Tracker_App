@@ -2,8 +2,8 @@
  * Sample data for the developer tools. Each scenario is built relative to the app's current date,
  * so it works the same whether or not the date is simulated.
  */
-import { dailyBreakdown, getPeriod, newId, type BudgetData, type Expense, type Goal } from './budget';
-import { addDays, parseISODate, type ISODate } from './dates';
+import { dailyBreakdown, emptyBudgetData, getPeriod, newId, type BudgetData, type Expense, type Goal } from './budget';
+import { addDays, daysBetween, parseISODate, type ISODate } from './dates';
 import { INVESTMENT_RATE } from './savings';
 
 export type ScenarioId = 'fresh' | 'three-weeks' | 'brink';
@@ -22,26 +22,20 @@ export const SCENARIOS: { id: ScenarioId; title: string; description: string }[]
   {
     id: 'brink',
     title: 'On the brink',
-    description: 'Tomorrow finishes a goal and reaches the monthly investment target. Tap “Next day” with $0 spending.',
+    description: 'Tomorrow finishes a goal and reaches the monthly investment target. Tap “Next day” with $0 spending. Needs the 12th of the month or later.',
   },
 ];
 
 const INCOME = 4000;
 
-function base(startedOn: ISODate, monthStartDay: number): BudgetData {
+function base(startedOn: ISODate): BudgetData {
   return {
-    settings: { monthStartDay },
+    ...emptyBudgetData(startedOn),
     incomes: [{ id: newId(), name: 'Paycheck', amount: INCOME }],
     fixedExpenses: [
       { id: newId(), name: 'Rent', amount: 1400 },
       { id: newId(), name: 'Utilities & phone', amount: 250 },
     ],
-    expenses: [],
-    startedOn,
-    goals: [],
-    shareHistory: [],
-    celebratedMonths: [],
-    celebratedGoals: [],
   };
 }
 
@@ -62,22 +56,24 @@ function withGoals(data: BudgetData, goals: Goal[], from: ISODate): BudgetData {
   };
 }
 
-/** A month start day (1–28) `daysAgo` days before `today`, moving further back past the 28th. */
-function monthStartAbout(today: ISODate, daysAgo: number) {
-  for (let k = daysAgo; k < daysAgo + 10; k++) {
-    const date = addDays(today, -k);
-    const day = parseISODate(date).getDate();
-    if (day <= 28) return { start: date, day, daysAgo: k };
-  }
-  throw new Error('unreachable');
+/**
+ * 'brink' starts tracking on the 1st and needs enough finished days this month for half of their
+ * standard budgets to cover the month's investment target: from the 12th on.
+ */
+const BRINK_FIRST_DAY = 12;
+
+/** Whether a scenario can be built on `today` (the date tools can move there first). */
+export function scenarioAvailable(id: ScenarioId, today: ISODate): boolean {
+  return id !== 'brink' || parseISODate(today).getDate() >= BRINK_FIRST_DAY;
 }
 
 export function buildScenario(id: ScenarioId, today: ISODate): BudgetData {
-  if (id === 'fresh') return base(today, 1);
+  if (id === 'fresh') return base(today);
 
   if (id === 'three-weeks') {
-    const { start, day } = monthStartAbout(today, 21);
-    const data = base(start, day);
+    // Tracking started three weeks ago, which may be in the previous month.
+    const start = addDays(today, -21);
+    const data = base(start);
     const pattern = [42, 18, 0, 135, 60, 25, 0, 88, 47, 12, 190, 30, 0, 55, 70, 22, 0, 64, 110, 35, 15, 48, 0, 52];
     const notes = ['Groceries', 'Coffee', '', 'Dinner out', 'Gas', 'Lunch', '', 'Groceries', 'Pharmacy', 'Snacks'];
     for (let date = start, i = 0; date < today; date = addDays(date, 1), i++) {
@@ -96,9 +92,10 @@ export function buildScenario(id: ScenarioId, today: ISODate): BudgetData {
   }
 
   // 'brink': spending tuned so investments and a goal both sit just below their targets.
-  const { start, day, daysAgo } = monthStartAbout(today, 15);
-  const data = base(start, day);
-  const period = getPeriod(start, data.settings);
+  const period = getPeriod(today);
+  const start = period.start;
+  const daysAgo = daysBetween(start, today);
+  const data = base(start);
   const baseline = dailyBreakdown(data, period, today)[0].baseline;
   const target = INCOME * INVESTMENT_RATE;
   // Each finished day adds (baseline − spent): half to investments, half to the one goal.

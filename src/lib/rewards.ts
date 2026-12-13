@@ -18,13 +18,13 @@ const MAX_PERIODS = 130;
 export function computeRewards(data: BudgetData, today: ISODate): Rewards {
   const history: DayResult[] = [];
 
-  let period = getPeriod(data.startedOn, data.settings);
+  let period = getPeriod(data.startedOn);
   for (let i = 0; i < MAX_PERIODS && period.start <= today; i++) {
     const days = dailyBreakdown(data, period, today);
     const completed = days.filter((d) => d.status === 'saved' || d.status === 'over');
     history.push(...completed);
 
-    period = nextPeriod(period, data.settings);
+    period = nextPeriod(period);
   }
 
   let run = 0;

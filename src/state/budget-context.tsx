@@ -3,10 +3,10 @@ import { AppState } from 'react-native';
 
 import {
   computeBudget,
+  emptyBudgetData,
   isActiveGoal,
   newId,
   type BudgetData,
-  type BudgetSettings,
   type BudgetSummary,
   type Expense,
   type ExpenseMode,
@@ -18,32 +18,18 @@ import { evenShares, rescaleShares } from '@/lib/savings';
 import { loadString, saveString } from '@/lib/storage';
 
 /** Data saved by earlier formats (under older keys) is ignored; there is no migration. */
-const STORAGE_KEY = 'budget-data-v2';
+const STORAGE_KEY = 'budget-data-v3';
 /** Developer tools only: days added to the real date. Ignored outside development builds. */
 const DAY_OFFSET_KEY = 'dev-day-offset-v1';
 
 export type LineItemKind = 'incomes' | 'fixedExpenses';
 
-function defaultData(): BudgetData {
-  return {
-    settings: { monthStartDay: 1 },
-    incomes: [],
-    fixedExpenses: [],
-    expenses: [],
-    startedOn: todayISO(),
-    goals: [],
-    shareHistory: [],
-    celebratedMonths: [],
-    celebratedGoals: [],
-  };
-}
-
 function loadData(): BudgetData {
   try {
     const raw = loadString(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as BudgetData) : defaultData();
+    return raw ? (JSON.parse(raw) as BudgetData) : emptyBudgetData(todayISO());
   } catch {
-    return defaultData();
+    return emptyBudgetData(todayISO());
   }
 }
 
@@ -71,10 +57,9 @@ type BudgetContextValue = {
   setExpenseMode: (id: string, mode: ExpenseMode) => void;
   addLineItem: (kind: LineItemKind, item: Omit<LineItem, 'id'>) => void;
   removeLineItem: (kind: LineItemKind, id: string) => void;
-  updateSettings: (changes: Partial<BudgetSettings>) => void;
   /**
-   * Sets the day tracking started (prorating its pay period). The Budget tab only offers dates in
-   * the current period, up to today and no later than the earliest logged expense.
+   * Sets the day tracking started (prorating its month). The Budget tab only offers dates in
+   * the current month, up to today and no later than the earliest logged expense.
    */
   setStartedOn: (date: string) => void;
   /** Adds a goal and splits the goal half evenly across all active goals. */
@@ -175,8 +160,6 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     removeLineItem: (kind, id) =>
       setData((d) => ({ ...d, [kind]: d[kind].filter((i) => i.id !== id) })),
     setStartedOn: (date) => setData((d) => ({ ...d, startedOn: date })),
-    updateSettings: (changes) =>
-      setData((d) => ({ ...d, settings: { ...d.settings, ...changes } })),
     addGoal: (goal) =>
       updateGoals((d) =>
         withEvenShares({ ...d, goals: [...d.goals, { ...goal, id: newId(), share: 0, createdOn: today }] }),

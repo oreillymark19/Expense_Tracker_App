@@ -17,11 +17,12 @@ export default function BudgetScreen() {
 
   return (
     <Screen title="Budget" subtitle="Income and expenses that set your daily budget">
-      <Card title="Month">
-        <ThemedText type="small" themeColor="textSecondary">
-          Your discretionary money is averaged across each month. Money you don&apos;t spend one day
-          is spread across the remaining days of the month.
-        </ThemedText>
+      <Card
+        title="Month"
+        info={[
+          "Your discretionary money is averaged across each month. Money you don't spend one day rolls over, shared between the remaining days of the month.",
+          'In the month you start tracking, income, fixed and variable expenses are prorated to the days from your start date; the next month uses the full amounts.',
+        ]}>
         <ThemedText type="small" themeColor="textSecondary">
           This month: {formatShortDate(summary.period.start)} – {formatShortDate(summary.period.end)} (
           {summary.period.totalDays} days)
@@ -35,9 +36,7 @@ export default function BudgetScreen() {
         />
         {prorated && (
           <ThemedText type="small" style={{ color: theme.accent }}>
-            You started on {formatShortDate(data.startedOn)}, so this first month counts {summary.activeDays} of its{' '}
-            {summary.period.totalDays} days: income, fixed and variable expenses are prorated to match. Next month uses
-            the full amounts.
+            First month: {summary.activeDays} of {summary.period.totalDays} days, so amounts are prorated.
           </ThemedText>
         )}
       </Card>

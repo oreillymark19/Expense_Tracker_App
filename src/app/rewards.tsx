@@ -70,7 +70,13 @@ export default function RewardsScreen() {
         </Card>
       )}
 
-      <Card title="This month">
+      <Card
+        title="This month"
+        info={[
+          "Each finished day adds its standard budget, its even share of the month's discretionary money, minus what you spent. Spending more than that takes money back out, half from investments and half from goals.",
+          "Money rolled over from earlier days was already saved, so it isn't counted twice.",
+          'These start again from $0 each month; money already in your goals stays there.',
+        ]}>
         <Row
           label="Net saved"
           value={formatMoney(periodNet)}
@@ -78,12 +84,6 @@ export default function RewardsScreen() {
         />
         <Row label="To investments" value={formatMoney(savings.periodInvested)} />
         <Row label="To goals" value={formatMoney(savings.periodGoals)} />
-        <ThemedText type="small" themeColor="textSecondary">
-          Each finished day adds its standard budget, its even share of the month&apos;s discretionary money, minus what you spent.
-          Spending more than that takes money back out, half from investments and half from goals.
-          Money rolled over from earlier days was already saved, so it isn&apos;t counted twice. These
-          start again from $0 each month; money already in your goals stays there.
-        </ThemedText>
       </Card>
 
     </Screen>

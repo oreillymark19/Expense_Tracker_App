@@ -1,5 +1,6 @@
-import type { ComponentRef, ReactNode, Ref } from 'react';
+import { useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import {
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -65,22 +66,65 @@ function SimulatedDateBanner() {
 
 export function Card({
   title,
+  info,
   children,
   style,
 }: {
   title?: string;
+  /**
+   * A longer explanation, one string per paragraph, kept out of the card and shown in a popup
+   * from an ⓘ button next to the title.
+   */
+  info?: string[];
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
   return (
     <ThemedView type="backgroundElement" style={[styles.card, style]}>
       {title ? (
-        <ThemedText style={styles.cardTitle}>
-          {title}
-        </ThemedText>
+        <View style={styles.cardHeader}>
+          <ThemedText style={[styles.cardTitle, { flexShrink: 1 }]}>{title}</ThemedText>
+          {info ? <InfoButton title={title} paragraphs={info} /> : null}
+        </View>
       ) : null}
       {children}
     </ThemedView>
+  );
+}
+
+/** An ⓘ button that opens `paragraphs` in a popup bubble; tapping anywhere closes it. */
+function InfoButton({ title, paragraphs }: { title: string; paragraphs: string[] }) {
+  const theme = useTheme();
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`About ${title}`}
+        onPress={() => setOpen(true)}
+        hitSlop={10}
+        style={({ pressed }) => [styles.infoButton, { borderColor: theme.textSecondary, opacity: pressed ? 0.5 : 1 }]}>
+        <ThemedText type="smallBold" themeColor="textSecondary" style={styles.infoGlyph}>
+          i
+        </ThemedText>
+      </Pressable>
+      <Modal transparent animationType="fade" visible={open} onRequestClose={() => setOpen(false)}>
+        <Pressable accessibilityLabel="Close" style={styles.infoBackdrop} onPress={() => setOpen(false)}>
+          <ThemedView type="backgroundSelected" style={[styles.infoBubble, { borderColor: theme.border }]}>
+            <ThemedText style={styles.cardTitle}>{title}</ThemedText>
+            {paragraphs.map((p) => (
+              <ThemedText key={p} type="small" themeColor="textSecondary">
+                {p}
+              </ThemedText>
+            ))}
+            <ThemedText type="smallBold" style={{ color: theme.accent, alignSelf: 'flex-end' }}>
+              Got it
+            </ThemedText>
+          </ThemedView>
+        </Pressable>
+      </Modal>
+    </>
   );
 }
 
@@ -332,6 +376,39 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: Spacing.four - Spacing.one,
     padding: Spacing.three,
+    gap: Spacing.two,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
+  },
+  infoButton: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  infoGlyph: {
+    fontSize: 13,
+    lineHeight: 16,
+  },
+  infoBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: Spacing.four,
+  },
+  infoBubble: {
+    width: '100%',
+    maxWidth: 420,
+    borderRadius: Spacing.four - Spacing.one,
+    borderWidth: 1,
+    padding: Spacing.four,
     gap: Spacing.two,
   },
   cardTitle: {

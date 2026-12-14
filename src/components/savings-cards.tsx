@@ -56,17 +56,15 @@ export function InvestmentCard({ savings }: { savings: Savings }) {
   const history = savings.months.slice(-6);
 
   return (
-    <Card title="Savings & investments">
+    <Card
+      title="Savings & investments"
+      info={[
+        `This month only (${formatShortDate(savings.period.start)} – ${formatShortDate(savings.period.end)}). It starts again from $0 when the next month begins.`,
+        "Half of every dollar you don't spend is moved here at the end of each day, plus the other half whenever no goal can take it. Overspending takes money back the same way.",
+        `Each month's target is ${pct}% of that month's income.`,
+      ]}>
       <ThemedText style={[styles.total, savings.periodInvested < 0 && { color: theme.negative }]}>
         {formatMoney(savings.periodInvested)}
-      </ThemedText>
-      <ThemedText type="small" themeColor="textSecondary">
-        This month ({formatShortDate(savings.period.start)} – {formatShortDate(savings.period.end)}). It
-        starts again from $0 when the next month begins.
-      </ThemedText>
-      <ThemedText type="small" themeColor="textSecondary">
-        Half of every dollar you don&apos;t spend is moved here at the end of each day, plus the
-        other half whenever no goal can take it. Overspending takes money back the same way.
       </ThemedText>
 
       <View style={styles.monthHeader}>
@@ -124,13 +122,18 @@ export function GoalsCard({ savings }: { savings: Savings }) {
   const sharesOff = activeGoals.length > 1 && shareTotal !== 100;
 
   return (
-    <Card title="Savings goals">
+    <Card
+      title="Savings goals"
+      info={[
+        'Half of the money you leave unspent each day is divided between your goals by their share.',
+        "A full or paused (0%) goal passes its part to the others; if none can take it, it goes to investments. With no goals, all of it goes to investments.",
+      ]}>
       <ThemedText style={styles.total}>{formatMoney(savings.goalFund)}</ThemedText>
-      <ThemedText type="small" themeColor="textSecondary">
-        {activeGoals.length === 0
-          ? 'No goals yet, so all of your unspent money goes to investments. Add a goal to put half of it toward something you want.'
-          : 'The other half of your unspent money is divided between your goals by their share. A full or paused (0%) goal passes its part to the others; if none can take it, it goes to investments.'}
-      </ThemedText>
+      {activeGoals.length === 0 && (
+        <ThemedText type="small" themeColor="textSecondary">
+          No goals yet. Add one to put half of your unspent money toward it.
+        </ThemedText>
+      )}
 
       {activeGoals.map((g) =>
         editingId === g.goal.id ? (

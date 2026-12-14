@@ -8,8 +8,8 @@ Part of the spec: `.scratch/calendar-months-and-variable-expenses/spec.md` (Stor
 
 **Status:** ready-for-agent
 
-- [ ] A dev scenario with variable expenses, an overrun on one and an underrun on another across a finished month, plus a current month in progress.
-- [ ] A dev scenario with an income change partway through the history, so past months visibly keep their old amounts.
-- [ ] Every scenario loads and the four tabs render without errors on web.
-- [ ] CLAUDE.md describes calendar months, variable expenses, assigned expenses, overruns, underruns, month snapshots of recurring amounts and the fresh storage format, using the glossary's terms, and no longer mentions spread expenses or the month start day.
-- [ ] `npm test`, `npx tsc --noEmit` and `npx expo lint` pass.
+- [x] A dev scenario with variable expenses, an overrun on one and an underrun on another across a finished month, plus a current month in progress.
+- [x] A dev scenario with an income change partway through the history, so past months visibly keep their old amounts.
+- [x] Every scenario loads and the four tabs render without errors on web.
+- [x] CLAUDE.md describes calendar months, variable expenses, assigned expenses, overruns, underruns, month snapshots of recurring amounts and the fresh storage format, using the glossary's terms, and no longer mentions spread expenses or the month start day.
+- [x] `npm test`, `npx tsc --noEmit` and `npx expo lint` pass.

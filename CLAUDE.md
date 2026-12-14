@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this app is
 
-A daily-budget expense tracker (Expo SDK 58, Expo Router, React 19 with the React Compiler enabled). Everything is monthly: the user enters monthly income, fixed expenses and variable expense estimates, and everything is budgeted by calendar month, from the 1st to the last day (2-week options and a custom month start day were removed on purpose, everywhere). The app shows how much can be spent **today**. Money not spent on one day is spread across the remaining days of the month. Domain terms are defined in `GLOSSARY.md`; code still calls a month a `Period`.
+A daily-budget expense tracker (Expo SDK 58, Expo Router, React 19 with the React Compiler enabled). Everything is monthly: the user enters monthly income, fixed expenses and variable expense estimates, and everything is budgeted by calendar month, always from the 1st to the last day, with no other period lengths or start days. The app shows how much can be spent **today**. Money not spent on one day rolls over, shared evenly between the remaining days of the month. Domain terms are defined in `GLOSSARY.md`; code still calls a month a `Period`.
 
 ## Commands
 
@@ -80,7 +80,7 @@ Tests use Vitest and sit next to the code as `*.test.ts`. They go through one se
 
 **UI.**
 - Shared primitives (`Screen`, `Card`, `Row`, `Field`, `MoneyField`, `Segmented`, `Button`, `ItemRow`) are in `src/components/budget-ui.tsx`. Text and plain views use `ThemedText` (`type` variant + `themeColor` key into the palette) and `ThemedView` from the template, rather than raw `Text`/`View` with hand-picked colors.
-- **Developer tools** (`src/components/dev-tools.tsx`) sit at the bottom of the Budget tab when `__DEV__` is true. They can move the date (optionally logging spending on each skipped day), load scenarios from `src/lib/dev-scenarios.ts`, replay celebrations, and back up or restore data (`dev-backup-v6`; backed up automatically before the first change). `Screen` shows a red banner while the date is simulated.
+- **Developer tools** (`src/components/dev-tools.tsx`) sit at the bottom of the Budget tab when `__DEV__` is true. They can move the date (optionally logging spending on each skipped day), load scenarios from `src/lib/dev-scenarios.ts` (including one with a finished month's overrun and underrun, and one with an income change partway through the history; `dev-scenarios.test.ts` checks they still show those), replay celebrations, and back up or restore data (`dev-backup-v6`; backed up automatically before the first change). `Screen` shows a red banner while the date is simulated.
 - Colors come from `Colors` in `src/constants/theme.ts`, read through `useTheme()`. The app is always dark (`userInterfaceStyle: "dark"`): both schemes point at one "dusk" palette (indigo surfaces; marigold `accent` for actions, mint `positive`, coral `negative`). Keep those three meanings.
 - Titles and money amounts use Bricolage Grotesque (`Display` in theme.ts, loaded with `useFonts` in the root layout). Each weight is its own family: set `fontFamily: Display.x` and no `fontWeight`.
 - Money is formatted by `formatMoney` / `formatWholeMoney` with a hard-coded "$": a currency `Intl` formatter shows "US$" on phones set to non-US regions.

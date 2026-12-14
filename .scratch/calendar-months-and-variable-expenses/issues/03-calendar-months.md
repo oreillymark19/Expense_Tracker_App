@@ -6,7 +6,7 @@ Part of the spec: `.scratch/calendar-months-and-variable-expenses/spec.md` (Mont
 
 **Blocked by:** 01, 02
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The month containing any date is that date's calendar month; previous and next month step by whole calendar months, including across a year boundary.
 - [x] The start-day setting no longer exists in the data, the math or the UI. The "Started tracking on" stepper remains.

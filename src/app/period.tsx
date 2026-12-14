@@ -45,7 +45,8 @@ export default function PayPeriodScreen() {
   const overrun = days.reduce((sum, d) => sum + d.overrun, 0);
   const underrun = days.reduce((sum, d) => sum + d.underrun, 0);
   const finished = period.end < today;
-  const remaining = discretionary - spent - overrun;
+  // Underruns are only added once the month is finished, so this equals the sum of its days' nets.
+  const remaining = discretionary - spent - overrun + underrun;
   const notCounted = days
     .flatMap((d) => d.expenses)
     .filter((e) => expenseKind(data, e) === 'excluded')

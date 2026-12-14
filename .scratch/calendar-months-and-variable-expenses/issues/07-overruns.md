@@ -6,7 +6,7 @@ Part of the spec: `.scratch/calendar-months-and-variable-expenses/spec.md` (Budg
 
 **Blocked by:** 06
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Daily budget for a day = what's left of discretionary money after earlier daily expenses and every overrun that began on or before that day, divided over the days left including that day. Rollover = daily budget − standard budget.
 - [x] A day's net = standard budget − daily expenses − its share of any overrun; the month's overrun shares add up to the total overrun.

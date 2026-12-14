@@ -6,7 +6,7 @@ Part of the spec: `.scratch/calendar-months-and-variable-expenses/spec.md` (Budg
 
 **Blocked by:** 07
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] For a finished month, each variable expense's positive (estimate − assigned total) is added to the last day's net; a running month gets no underrun.
 - [x] The underrun is split between investments and goals by the existing rules, and counts toward that month (not the next) in Rewards' "This month" figures and month celebrations.

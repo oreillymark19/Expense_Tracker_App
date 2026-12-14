@@ -6,7 +6,7 @@ Part of the spec: `.scratch/calendar-months-and-variable-expenses/spec.md` (Test
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Vitest is installed as a dev dependency and `npm test` runs it once (not in watch mode).
 - [x] The budget library still has no React Native imports and runs under Vitest without mocks.

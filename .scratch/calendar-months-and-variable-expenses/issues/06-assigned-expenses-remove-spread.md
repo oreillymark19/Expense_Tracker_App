@@ -8,7 +8,7 @@ Part of the spec: `.scratch/calendar-months-and-variable-expenses/spec.md` (Vari
 
 **Blocked by:** 05
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] An expense can reference the variable expense it is assigned to; the spread flag no longer exists anywhere.
 - [x] The expense kind is daily, assigned or excluded; excluded wins; an assignment to a variable expense missing from the expense's month counts as daily. All budget math goes through this.

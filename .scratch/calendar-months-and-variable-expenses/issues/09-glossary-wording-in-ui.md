@@ -6,7 +6,7 @@ Part of the spec: `.scratch/calendar-months-and-variable-expenses/spec.md` (Word
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] No screen says "Spending money"; the Budget and Month summaries say "Discretionary".
 - [x] Day status labels and legends read "Under budget" and "Over budget"; "saved" is not used for a day's status anywhere in the UI.

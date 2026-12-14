@@ -6,7 +6,7 @@ Part of the spec: `.scratch/calendar-months-and-variable-expenses/spec.md` (Stor
 
 **Blocked by:** 08, 09
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] A dev scenario with variable expenses, an overrun on one and an underrun on another across a finished month, plus a current month in progress.
 - [x] A dev scenario with an income change partway through the history, so past months visibly keep their old amounts.

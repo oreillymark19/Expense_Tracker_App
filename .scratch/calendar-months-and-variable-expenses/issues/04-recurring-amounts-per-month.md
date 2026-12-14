@@ -8,7 +8,7 @@ Part of the spec: `.scratch/calendar-months-and-variable-expenses/spec.md` (Recu
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Income and fixed expenses are stored as month snapshots; the Budget tab edits the current month's lists through a single update path.
 - [x] A month's amounts are those of the latest snapshot on or before it; months before the first snapshot use the first one; months after the latest use the latest.

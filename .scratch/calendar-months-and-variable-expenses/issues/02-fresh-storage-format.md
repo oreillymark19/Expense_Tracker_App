@@ -6,7 +6,7 @@ Part of the spec: `.scratch/calendar-months-and-variable-expenses/spec.md` (Stor
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Budget data is saved and loaded under a new key; the old key is never read.
 - [x] The dev backup uses a new key, so an old-format backup can't be restored.

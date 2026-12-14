@@ -6,7 +6,7 @@ Part of the spec: `.scratch/calendar-months-and-variable-expenses/spec.md` (Vari
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Variable expenses (name + estimated monthly amount) can be added, edited and deleted on the Budget tab, shown separately from fixed expenses.
 - [x] They are part of the month snapshots and go through the same update path as income and fixed expenses.

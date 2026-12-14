@@ -216,17 +216,19 @@ export function computeSavings(data: BudgetData, history: DayResult[], today: IS
   }
   moveRemovedUntil(today);
 
-  // Best case from here on: nothing more spent, so every day adds its full baseline.
+  // Best case from here on: nothing more spent, so every day adds its full baseline less its share
+  // of overruns so far (later days carry the same share as today).
   const period = getPeriod(today);
   const inPeriod = (byDay: Map<ISODate, number>) =>
     sum([...byDay].filter(([date]) => date >= period.start && date <= period.end).map(([, value]) => value));
   const periodInvested = inPeriod(investedByDay);
   const periodGoals = inPeriod(goalsByDay);
-  const baseline = Math.max(dailyBreakdown(data, period, today).find((d) => d.date === today)?.baseline ?? 0, 0);
+  const todayResult = dailyBreakdown(data, period, today).find((d) => d.date === today);
+  const bestDailyNet = Math.max(todayResult ? todayResult.baseline - todayResult.overrun : 0, 0);
   const current = (g: Goal) => g.share;
   const openToday = data.goals.filter((g) => isOpen(g, today, funded.get(g.id)!, g.share));
   const openShare = sum(openToday.map(current));
-  const investPerDay = baseline * (openToday.length > 0 ? INVESTMENT_SHARE : 1);
+  const investPerDay = bestDailyNet * (openToday.length > 0 ? INVESTMENT_SHARE : 1);
 
   const incomeOf = (date: ISODate) => sum(recurringFor(data, date).incomes.map((i) => i.amount));
   const months: MonthSavings[] = [];
@@ -259,7 +261,7 @@ export function computeSavings(data: BudgetData, history: DayResult[], today: IS
     const complete = amount >= goal.target - EPSILON;
     const remaining = goal.target - amount;
     const isOpenToday = openToday.includes(goal);
-    const maxPerDay = isOpenToday && openShare > 0 ? (baseline * (1 - INVESTMENT_SHARE) * goal.share) / openShare : 0;
+    const maxPerDay = isOpenToday && openShare > 0 ? (bestDailyNet * (1 - INVESTMENT_SHARE) * goal.share) / openShare : 0;
     const daysLeft = goal.targetDate && !goal.purchasedOn ? daysBetween(today, goal.targetDate) : null;
     const perDayNeeded = daysLeft === null || complete ? null : remaining / Math.max(daysLeft, 1);
     const earliestDate =

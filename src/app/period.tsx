@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AddExpenseSheet } from '@/components/add-expense-sheet';
-import { Card, ItemRow, Row, Screen } from '@/components/budget-ui';
+import { Card, ItemRow, ProgressBar, Row, Screen } from '@/components/budget-ui';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
   dailyBreakdown,
@@ -16,6 +17,7 @@ import {
   nextPeriod,
   periodTotals,
   previousPeriod,
+  variableProgress,
   type BudgetData,
   type DayResult,
   type Expense,
@@ -37,8 +39,11 @@ export default function PayPeriodScreen() {
   const canGoBack = period.start > earliest;
 
   const days = dailyBreakdown(data, period, today);
+  const variables = variableProgress(data, period);
   const { discretionary, activeDays, prorated } = periodTotals(data, period);
   const spent = days.reduce((sum, d) => sum + d.spent, 0);
+  const overrun = days.reduce((sum, d) => sum + d.overrun, 0);
+  const remaining = discretionary - spent - overrun;
   const notCounted = days
     .flatMap((d) => d.expenses)
     .filter((e) => expenseKind(data, e) === 'excluded')
@@ -75,10 +80,11 @@ export default function PayPeriodScreen() {
         {isCurrent && <Row label="Days left (incl. today)" value={String(summary.daysRemaining)} />}
         <Row label="Discretionary for month" value={formatMoney(discretionary)} />
         <Row label="Spent" value={formatMoney(spent)} />
+        {overrun > 0.005 && <Row label="Overruns" value={formatMoney(overrun)} valueColor={theme.negative} />}
         <Row
           label={isCurrent ? 'Remaining' : 'Left over'}
-          value={formatMoney(discretionary - spent)}
-          valueColor={discretionary - spent < 0 ? theme.negative : undefined}
+          value={formatMoney(remaining)}
+          valueColor={remaining < 0 ? theme.negative : undefined}
         />
         <Row label="Even daily average" value={formatMoney(activeDays > 0 ? discretionary / activeDays : 0)} />
         {prorated && (
@@ -96,6 +102,29 @@ export default function PayPeriodScreen() {
         )}
         {notCounted > 0 && <Row label="Excluded" value={formatMoney(notCounted)} />}
       </Card>
+
+      {variables.length > 0 && (
+        <Card title="Variable expenses">
+          {variables.map((v) => {
+            const over = v.left < 0;
+            return (
+              <View key={v.id} style={styles.variable}>
+                <Row label={v.name} value={`${formatMoney(v.assigned)} of ${formatMoney(v.estimate)}`} />
+                <ProgressBar
+                  value={v.estimate > 0 ? v.assigned / v.estimate : v.assigned > 0 ? 1 : 0}
+                  color={over ? theme.negative : theme.positive}
+                  thin
+                />
+                <ThemedText type="small" style={{ color: over ? theme.negative : theme.textSecondary }}>
+                  {over
+                    ? `Over by ${formatMoney(-v.left)}, taken out of the days from when it went over`
+                    : `${formatMoney(v.left)} left`}
+                </ThemedText>
+              </View>
+            );
+          })}
+        </Card>
+      )}
 
       {shownDays.length === 0 && (
         <Card>
@@ -172,7 +201,7 @@ function DayCard({
           {formatMoney(day.baseline)} standard{' '}
           <ThemedText type="small" style={{ fontSize: 12, lineHeight: 16, color: day.rollover < 0 ? theme.negative : theme.positive }}>
             {day.rollover < 0 ? '−' : '+'} {formatMoney(Math.abs(day.rollover))}{' '}
-            {day.rollover < 0 ? 'taken by earlier overspending' : 'rolled over from earlier days'}
+            {day.rollover < 0 ? 'taken by overspending or an overrun' : 'rolled over from earlier days'}
           </ThemedText>
         </ThemedText>
       )}
@@ -242,6 +271,9 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  variable: {
+    gap: Spacing.one,
   },
   dayHeader: {
     flexDirection: 'row',

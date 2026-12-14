@@ -259,6 +259,20 @@ export type BudgetSummary = {
   leftToday: number;
   /** Tomorrow's budget if nothing more is spent today; null on the last day. */
   tomorrowAllowance: number | null;
+  /** Each of this month's variable expenses: estimate, assigned so far, and what's left. */
+  variables: VariableProgress[];
+};
+
+/** How a variable expense is tracking in one month. */
+export type VariableProgress = {
+  id: string;
+  name: string;
+  /** The month's estimate (prorated in the month tracking started). */
+  estimate: number;
+  /** Total of the expenses assigned to it in the month. */
+  assigned: number;
+  /** `estimate − assigned`: what's left, or minus the overrun once it is over. */
+  left: number;
 };
 
 /** The calendar month containing `date`, from its 1st to its last day. */
@@ -319,6 +333,46 @@ function countedIn(data: BudgetData, period: Period): Expense[] {
   return data.expenses.filter((e) => inPeriod(e, period) && expenseKind(data, e) === 'daily');
 }
 
+/** Each variable expense in `period`'s snapshot with its estimate and assigned expenses. */
+function variablesIn(data: BudgetData, period: Period) {
+  const { activeDays } = periodTotals(data, period);
+  const share = activeDays / period.totalDays;
+  const assigned = data.expenses.filter((e) => inPeriod(e, period) && expenseKind(data, e) === 'assigned');
+  return recurringFor(data, period.start).variableExpenses.map((v) => ({
+    item: v,
+    estimate: v.amount * share,
+    expenses: assigned.filter((e) => e.assignedTo === v.id),
+  }));
+}
+
+/** Estimate, assigned total and what's left for each variable expense in `period`. */
+export function variableProgress(data: BudgetData, period: Period): VariableProgress[] {
+  return variablesIn(data, period).map(({ item, estimate, expenses }) => {
+    const assigned = sum(expenses.map((e) => e.amount));
+    return { id: item.id, name: item.name, estimate, assigned, left: estimate - assigned };
+  });
+}
+
+/**
+ * New overrun by day: replaying each variable expense's assigned expenses in date order, the day
+ * its running total first passes the estimate adds the amount over it, and every later day adds
+ * its assigned expenses in full. Each variable expense stands alone; none offsets another.
+ */
+function newOverruns(data: BudgetData, period: Period): Map<ISODate, number> {
+  const byDay = new Map<ISODate, number>();
+  for (const { estimate, expenses } of variablesIn(data, period)) {
+    let total = 0;
+    for (const e of [...expenses].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))) {
+      // Only the part above both the estimate and what was already spent is new overrun.
+      const alreadyCounted = Math.max(total, estimate);
+      total += e.amount;
+      const over = Math.max(total - alreadyCounted, 0);
+      if (over > 0) byDay.set(e.date, (byDay.get(e.date) ?? 0) + over);
+    }
+  }
+  return byDay;
+}
+
 export function computeBudget(data: BudgetData, today: ISODate): BudgetSummary {
   const period = getPeriod(today);
   const { income, fixed, variable, discretionary, activeDays } = periodTotals(data, period);
@@ -329,9 +383,15 @@ export function computeBudget(data: BudgetData, today: ISODate): BudgetSummary {
   // Expenses dated after today (shouldn't normally exist) still count against the period.
   const spentAfterToday = sum(counted.filter((e) => e.date > today).map((e) => e.amount));
 
+  // Today's budget loses every overrun that began on or before today; what's left of the month
+  // loses all of them, later-dated ones included.
+  const overruns = [...newOverruns(data, period)];
+  const overrunSoFar = sum(overruns.filter(([date]) => date <= today).map(([, amount]) => amount));
+  const overrunTotal = sum(overruns.map(([, amount]) => amount));
+
   const daysRemaining = daysBetween(today, period.end) + 1;
-  const dailyAllowance = (discretionary - spentBeforeToday - spentAfterToday) / daysRemaining;
-  const remainingInPeriod = discretionary - spentBeforeToday - spentToday - spentAfterToday;
+  const dailyAllowance = (discretionary - spentBeforeToday - spentAfterToday - overrunSoFar) / daysRemaining;
+  const remainingInPeriod = discretionary - spentBeforeToday - spentToday - spentAfterToday - overrunTotal;
   const standardToday = dailyBreakdown(data, period, today).find((d) => d.date === today)?.baseline ?? 0;
 
   return {
@@ -351,6 +411,7 @@ export function computeBudget(data: BudgetData, today: ISODate): BudgetSummary {
     dailyAllowance,
     leftToday: dailyAllowance - spentToday,
     tomorrowAllowance: daysRemaining > 1 ? remainingInPeriod / (daysRemaining - 1) : null,
+    variables: variableProgress(data, period),
   };
 }
 
@@ -377,11 +438,17 @@ export type DayResult = {
   baseline: number;
   /**
    * `allowance − baseline`: the part of the day's budget carried over from earlier days in the
-   * period (their unspent money divided over the days left), negative when they overspent.
+   * period (their unspent money divided over the days left), negative when they overspent or a
+   * variable expense overran.
    */
   rollover: number;
   /**
-   * `baseline − spent`: what the day adds to savings (negative when overspending takes money
+   * The day's share of overruns: each overrun is split evenly from the day it happened to the end
+   * of the period. A period's shares add up to its total overrun.
+   */
+  overrun: number;
+  /**
+   * `baseline − spent − overrun`: what the day adds to savings (negative when overspending takes money
    * back). A period's nets add up to exactly what's left of its spending money, so rolled-over
    * money is never counted twice.
    */
@@ -394,19 +461,28 @@ export function dailyBreakdown(data: BudgetData, period: Period, today: ISODate)
   const counted = countedIn(data, period);
   // Days before tracking started get no money; the rest share it evenly.
   const baseline = totals.activeDays > 0 ? totals.discretionary / totals.activeDays : 0;
+  const overruns = newOverruns(data, period);
   const results: DayResult[] = [];
   let spentBefore = 0;
+  /** Overruns that began on or before the current day. */
+  let overrunSoFar = 0;
+  /** The current day's share of them. */
+  let overrunShare = 0;
 
   for (let date = period.start; date <= period.end; date = addDays(date, 1)) {
     if (date < totals.activeStart) {
       // Before tracking started (nothing can be logged here: backdating moves `startedOn` back).
       const expenses = data.expenses.filter((e) => e.date === date);
       const status: DayStatus = date > today ? 'future' : date === today ? 'today' : 'untracked';
-      results.push({ date, allowance: 0, spent: 0, expenses, status, baseline: 0, rollover: 0, net: 0 });
+      results.push({ date, allowance: 0, spent: 0, expenses, status, baseline: 0, rollover: 0, overrun: 0, net: 0 });
       continue;
     }
     const daysLeft = daysBetween(date, period.end) + 1;
-    const allowance = (totals.discretionary - spentBefore) / daysLeft;
+    // A new overrun is split evenly over this day and the rest of the period.
+    const newOverrun = overruns.get(date) ?? 0;
+    overrunSoFar += newOverrun;
+    overrunShare += newOverrun / daysLeft;
+    const allowance = (totals.discretionary - spentBefore - overrunSoFar) / daysLeft;
     const spent = sum(counted.filter((e) => e.date === date).map((e) => e.amount));
     spentBefore += spent;
 
@@ -425,7 +501,8 @@ export function dailyBreakdown(data: BudgetData, period: Period, today: ISODate)
       status,
       baseline,
       rollover: allowance - baseline,
-      net: baseline - spent,
+      overrun: overrunShare,
+      net: baseline - spent - overrunShare,
     });
   }
   return results;

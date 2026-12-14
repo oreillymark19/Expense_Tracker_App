@@ -8,10 +8,10 @@ Part of the spec: `.scratch/calendar-months-and-variable-expenses/spec.md` (Budg
 
 **Status:** ready-for-agent
 
-- [ ] Daily budget for a day = what's left of discretionary money after earlier daily expenses and every overrun that began on or before that day, divided over the days left including that day. Rollover = daily budget − standard budget.
-- [ ] A day's net = standard budget − daily expenses − its share of any overrun; the month's overrun shares add up to the total overrun.
-- [ ] Under/over status compares daily expenses with the daily budget (which includes overrun); assigned expenses never count as daily spending.
-- [ ] The current-month summary exposes per-variable-expense progress (estimate, assigned total, remaining or overrun), and the Month tab shows it for any month.
-- [ ] Today's preview of the savings split uses today's net including its overrun share.
-- [ ] Tests: crossing an estimate on a given day lowers that day and later days equally and leaves earlier days alone, in daily budgets and nets; a second assigned expense after the crossing adds its full amount from its own day; Groceries over and Gas under in the same month don't offset; an overrun can turn a later day over budget.
-- [ ] `npm test`, `npx tsc --noEmit` and `npx expo lint` pass.
+- [x] Daily budget for a day = what's left of discretionary money after earlier daily expenses and every overrun that began on or before that day, divided over the days left including that day. Rollover = daily budget − standard budget.
+- [x] A day's net = standard budget − daily expenses − its share of any overrun; the month's overrun shares add up to the total overrun.
+- [x] Under/over status compares daily expenses with the daily budget (which includes overrun); assigned expenses never count as daily spending.
+- [x] The current-month summary exposes per-variable-expense progress (estimate, assigned total, remaining or overrun), and the Month tab shows it for any month.
+- [x] Today's preview of the savings split uses today's net including its overrun share.
+- [x] Tests: crossing an estimate on a given day lowers that day and later days equally and leaves earlier days alone, in daily budgets and nets; a second assigned expense after the crossing adds its full amount from its own day; Groceries over and Gas under in the same month don't offset; an overrun can turn a later day over budget.
+- [x] `npm test`, `npx tsc --noEmit` and `npx expo lint` pass.

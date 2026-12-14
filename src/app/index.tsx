@@ -38,7 +38,7 @@ export default function TodayScreen() {
             {formatMoney(summary.standardToday)} standard{' '}
             <ThemedText type="small" style={{ color: summary.rolledOver < 0 ? theme.negative : theme.positive }}>
               {summary.rolledOver < 0 ? '−' : '+'} {formatMoney(Math.abs(summary.rolledOver))}{' '}
-              {summary.rolledOver < 0 ? 'taken by overspending on earlier days' : 'rolled over from earlier days'}
+              {summary.rolledOver < 0 ? 'taken by overspending or an overrun' : 'rolled over from earlier days'}
             </ThemedText>
           </ThemedText>
         )}

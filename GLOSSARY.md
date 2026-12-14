@@ -34,7 +34,7 @@ _Avoid_: Saved day
 A finished day whose daily expenses went over its daily budget.
 
 **Net**:
-A day's standard budget minus its daily expenses and its share of any overrun: what that day adds to savings, or takes back when negative. An under-budget day can have a negative net when it spent rollover.
+A day's standard budget minus its daily expenses and its share of any overrun (plus the month's underruns, on the last day of a finished month): what that day adds to savings, or takes back when negative. An under-budget day can have a negative net when it spent rollover.
 
 **Net saved**:
 The sum of a month's nets so far.

@@ -120,7 +120,8 @@ describe('recurring amounts recorded per month', () => {
 
     const june5 = juneDays(deleted, '2026-07-10')[4];
     expect(june5).toMatchObject({ spent: 0, net: 100, status: 'saved' });
-    expect(juneDays(deleted, '2026-07-10').map((d) => d.net)).toEqual(Array(30).fill(100));
+    // June is finished: its $50 of groceries left $50 of the $100 estimate unspent, added to June 30.
+    expect(juneDays(deleted, '2026-07-10').map((d) => d.net)).toEqual([...Array(29).fill(100), 150]);
     expect(julyDays(deleted, '2026-07-10')[2]).toMatchObject({ spent: 40, net: 60 });
   });
 

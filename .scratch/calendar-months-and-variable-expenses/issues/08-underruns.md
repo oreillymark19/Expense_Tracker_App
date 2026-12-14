@@ -8,8 +8,8 @@ Part of the spec: `.scratch/calendar-months-and-variable-expenses/spec.md` (Budg
 
 **Status:** ready-for-agent
 
-- [ ] For a finished month, each variable expense's positive (estimate − assigned total) is added to the last day's net; a running month gets no underrun.
-- [ ] The underrun is split between investments and goals by the existing rules, and counts toward that month (not the next) in Rewards' "This month" figures and month celebrations.
-- [ ] The last day's under/over status is unaffected by the underrun.
-- [ ] Tests: underrun appears only once the month is finished; it is split half to investments and half to funded goals; sum check: for a finished month with daily expenses, an overrun on one variable expense and an underrun on another, the nets plus underruns equal discretionary − daily expenses − total overrun + total underrun.
-- [ ] `npm test`, `npx tsc --noEmit` and `npx expo lint` pass.
+- [x] For a finished month, each variable expense's positive (estimate − assigned total) is added to the last day's net; a running month gets no underrun.
+- [x] The underrun is split between investments and goals by the existing rules, and counts toward that month (not the next) in Rewards' "This month" figures and month celebrations.
+- [x] The last day's under/over status is unaffected by the underrun.
+- [x] Tests: underrun appears only once the month is finished; it is split half to investments and half to funded goals; sum check: for a finished month with daily expenses, an overrun on one variable expense and an underrun on another, the nets plus underruns equal discretionary − daily expenses − total overrun + total underrun.
+- [x] `npm test`, `npx tsc --noEmit` and `npx expo lint` pass.

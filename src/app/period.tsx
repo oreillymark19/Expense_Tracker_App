@@ -43,6 +43,8 @@ export default function PayPeriodScreen() {
   const { discretionary, activeDays, prorated } = periodTotals(data, period);
   const spent = days.reduce((sum, d) => sum + d.spent, 0);
   const overrun = days.reduce((sum, d) => sum + d.overrun, 0);
+  const underrun = days.reduce((sum, d) => sum + d.underrun, 0);
+  const finished = period.end < today;
   const remaining = discretionary - spent - overrun;
   const notCounted = days
     .flatMap((d) => d.expenses)
@@ -81,6 +83,9 @@ export default function PayPeriodScreen() {
         <Row label="Discretionary for month" value={formatMoney(discretionary)} />
         <Row label="Spent" value={formatMoney(spent)} />
         {overrun > 0.005 && <Row label="Overruns" value={formatMoney(overrun)} valueColor={theme.negative} />}
+        {underrun > 0.005 && (
+          <Row label="Underruns (to savings)" value={formatMoney(underrun)} valueColor={theme.positive} />
+        )}
         <Row
           label={isCurrent ? 'Remaining' : 'Left over'}
           value={formatMoney(remaining)}
@@ -118,7 +123,11 @@ export default function PayPeriodScreen() {
                 <ThemedText type="small" style={{ color: over ? theme.negative : theme.textSecondary }}>
                   {over
                     ? `Over by ${formatMoney(-v.left)}, taken out of the days from when it went over`
-                    : `${formatMoney(v.left)} left`}
+                    : !finished
+                      ? `${formatMoney(v.left)} left`
+                      : v.left > 0.005
+                        ? `${formatMoney(v.left)} unspent, added to savings on ${formatShortDate(period.end)}`
+                        : 'Used exactly'}
                 </ThemedText>
               </View>
             );
@@ -196,6 +205,11 @@ function DayCard({
           </ThemedText>
         )}
       </ThemedText>
+      {day.underrun > 0.005 && (
+        <ThemedText type="small" style={{ fontSize: 12, lineHeight: 16, color: theme.positive }}>
+          Includes {formatMoney(day.underrun)} left unspent on variable expenses this month
+        </ThemedText>
+      )}
       {day.status !== 'untracked' && Math.abs(day.rollover) > 0.005 && (
         <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12, lineHeight: 16 }}>
           {formatMoney(day.baseline)} standard{' '}

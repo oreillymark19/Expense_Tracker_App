@@ -448,7 +448,12 @@ export type DayResult = {
    */
   overrun: number;
   /**
-   * `baseline − spent − overrun`: what the day adds to savings (negative when overspending takes money
+   * On the last day of a finished period only: the sum of every variable expense's unspent
+   * estimate, added to that day's net. 0 on every other day and while the period is running.
+   */
+  underrun: number;
+  /**
+   * `baseline − spent − overrun + underrun`: what the day adds to savings (negative when overspending takes money
    * back). A period's nets add up to exactly what's left of its spending money, so rolled-over
    * money is never counted twice.
    */
@@ -462,6 +467,10 @@ export function dailyBreakdown(data: BudgetData, period: Period, today: ISODate)
   // Days before tracking started get no money; the rest share it evenly.
   const baseline = totals.activeDays > 0 ? totals.discretionary / totals.activeDays : 0;
   const overruns = newOverruns(data, period);
+  // Once the period is over, what each variable expense left unspent becomes savings on its last
+  // day. Each one stands alone: an overrun elsewhere doesn't reduce it.
+  const finished = period.end < today;
+  const periodUnderrun = finished ? sum(variableProgress(data, period).map((v) => Math.max(v.left, 0))) : 0;
   const results: DayResult[] = [];
   let spentBefore = 0;
   /** Overruns that began on or before the current day. */
@@ -474,7 +483,18 @@ export function dailyBreakdown(data: BudgetData, period: Period, today: ISODate)
       // Before tracking started (nothing can be logged here: backdating moves `startedOn` back).
       const expenses = data.expenses.filter((e) => e.date === date);
       const status: DayStatus = date > today ? 'future' : date === today ? 'today' : 'untracked';
-      results.push({ date, allowance: 0, spent: 0, expenses, status, baseline: 0, rollover: 0, overrun: 0, net: 0 });
+      results.push({
+        date,
+        allowance: 0,
+        spent: 0,
+        expenses,
+        status,
+        baseline: 0,
+        rollover: 0,
+        overrun: 0,
+        underrun: 0,
+        net: 0,
+      });
       continue;
     }
     const daysLeft = daysBetween(date, period.end) + 1;
@@ -493,6 +513,7 @@ export function dailyBreakdown(data: BudgetData, period: Period, today: ISODate)
     // Half a cent of slack for float rounding; spending nothing always counts as a win.
     else status = spent === 0 || spent <= allowance + 0.005 ? 'saved' : 'over';
 
+    const dayUnderrun = date === period.end ? periodUnderrun : 0;
     results.push({
       date,
       allowance,
@@ -502,7 +523,8 @@ export function dailyBreakdown(data: BudgetData, period: Period, today: ISODate)
       baseline,
       rollover: allowance - baseline,
       overrun: overrunShare,
-      net: baseline - spent - overrunShare,
+      underrun: dayUnderrun,
+      net: baseline - spent - overrunShare + dayUnderrun,
     });
   }
   return results;

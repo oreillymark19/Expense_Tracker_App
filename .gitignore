@@ -41,3 +41,15 @@ example
 # generated native folders
 /ios
 /android
+
+# secrets
+.env
+credentials.json
+google-services.json
+GoogleService-Info.plist
+
+# personal tool settings
+.claude/settings.local.json
+
+# local issue tracker (see docs/agents/issue-tracker.md)
+.scratch/

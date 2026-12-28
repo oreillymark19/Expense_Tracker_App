@@ -4,3 +4,4 @@ export * from './dates';
 export * from './rewards';
 export * from './savings';
 export * from './dev-scenarios';
+export * from './actions';

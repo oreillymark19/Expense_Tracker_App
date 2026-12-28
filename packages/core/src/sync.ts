@@ -45,13 +45,26 @@ export type SyncDecision =
    * (`update ... set revision = forcePushRevision where revision = serverRevision`); keeping the
    * other copy is the same as `take-server`.
    */
-  | { kind: 'conflict'; local: CopySummary; server: CopySummary; serverRevision: number; forcePushRevision: number };
+  | { kind: 'conflict'; local: CopySummary; server: CopySummary; serverRevision: number; forcePushRevision: number }
+  /**
+   * This device synced before, but the server row is gone (deleted or reset). Ask the user before
+   * re-uploading; keeping this device's copy inserts it as revision 1.
+   */
+  | { kind: 'server-missing'; local: CopySummary };
 
 /** What to do after fetching the server row: the decision table in the web-app-sync spec. */
 export function decideSync(local: LocalCopy, server: ServerCopy): SyncDecision {
-  if (server === null) return isEmptyBudget(local.data) ? { kind: 'nothing' } : { kind: 'insert', revision: 1 };
+  if (server === null) {
+    if (isEmptyBudget(local.data)) return { kind: 'nothing' };
+    return local.baseRevision === null
+      ? { kind: 'insert', revision: 1 }
+      : { kind: 'server-missing', local: summarizeCopy(local.data) };
+  }
   if (local.baseRevision === null) {
-    return isEmptyBudget(local.data) ? { kind: 'take-server', data: server.data, revision: server.revision } : conflict(local, server);
+    if (isEmptyBudget(local.data)) return { kind: 'take-server', data: server.data, revision: server.revision };
+    // An empty server copy (the web app creates one on first sign-in there) has nothing to lose.
+    if (isEmptyBudget(server.data)) return { kind: 'push', baseRevision: server.revision, revision: server.revision + 1 };
+    return conflict(local, server);
   }
   if (server.revision === local.baseRevision) {
     return local.dirty ? { kind: 'push', baseRevision: local.baseRevision, revision: local.baseRevision + 1 } : { kind: 'nothing' };

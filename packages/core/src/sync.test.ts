@@ -111,4 +111,27 @@ describe('decideSync', () => {
   it.each([true, false])('is a conflict when the server revision is lower than the base (dirty: %s)', (dirty) => {
     expect(decideSync({ data: mine, baseRevision: 9, dirty }, { data: theirs, revision: 2, updatedAt })).toEqual(conflictAt(2));
   });
+
+  it('pushes the local data over an empty server copy on first sign-in, instead of asking', () => {
+    // The web app inserts an empty budget when the user signs in there first.
+    expect(decideSync({ data: mine, baseRevision: null, dirty: false }, { data: empty, revision: 1, updatedAt })).toEqual({
+      kind: 'push',
+      baseRevision: 1,
+      revision: 2,
+    });
+  });
+
+  it.each([true, false])(
+    'asks before re-uploading when the server row is gone after this device synced (dirty: %s)',
+    (dirty) => {
+      expect(decideSync({ data: mine, baseRevision: 9, dirty }, null)).toEqual({
+        kind: 'server-missing',
+        local: { updatedAt: null, expenseCount: 1, latestExpenseDate: '2026-06-05' },
+      });
+    },
+  );
+
+  it('does nothing when the server row is gone and the local budget is empty', () => {
+    expect(decideSync({ data: empty, baseRevision: 9, dirty: false }, null)).toEqual({ kind: 'nothing' });
+  });
 });

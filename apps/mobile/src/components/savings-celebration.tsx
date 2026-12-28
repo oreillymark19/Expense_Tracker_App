@@ -7,10 +7,14 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { formatMoney } from '@/lib/budget';
-import { parseISODate } from '@/lib/dates';
-import { computeRewards } from '@/lib/rewards';
-import { computeSavings, INVESTMENT_RATE, nextCelebration } from '@/lib/savings';
+import {
+  computeRewards,
+  computeSavings,
+  formatMoney,
+  INVESTMENT_RATE,
+  nextCelebration,
+  parseISODate,
+} from '@budget/core';
 import { useBudget } from '@/state/budget-context';
 
 /**

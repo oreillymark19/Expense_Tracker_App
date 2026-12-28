@@ -8,22 +8,23 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
+  type BudgetData,
   dailyBreakdown,
+  type DayResult,
+  type Expense,
+  type ExpenseAssignment,
   expenseChoiceKey,
   expenseChoices,
   expenseKind,
   formatMoney,
+  formatShortDate,
   getPeriod,
   nextPeriod,
+  parseISODate,
   periodTotals,
   previousPeriod,
   variableProgress,
-  type BudgetData,
-  type DayResult,
-  type Expense,
-  type ExpenseAssignment,
-} from '@/lib/budget';
-import { formatShortDate, parseISODate } from '@/lib/dates';
+} from '@budget/core';
 import { useBudget } from '@/state/budget-context';
 
 export default function PayPeriodScreen() {

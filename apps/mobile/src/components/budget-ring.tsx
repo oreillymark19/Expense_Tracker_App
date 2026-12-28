@@ -5,7 +5,7 @@ import Svg, { Circle, G, Line } from 'react-native-svg';
 import { ThemedText } from '@/components/themed-text';
 import { Display, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { formatWholeMoney } from '@/lib/budget';
+import { formatWholeMoney } from '@budget/core';
 
 const SIZE = 260;
 const STROKE = 20;

@@ -6,8 +6,7 @@ import { DevTools } from '@/components/dev-tools';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { formatMoney, parseMoney, type LineItem } from '@/lib/budget';
-import { addDays, formatShortDate } from '@/lib/dates';
+import { addDays, formatMoney, formatShortDate, type LineItem, parseMoney } from '@budget/core';
 import { useBudget, type LineItemKind } from '@/state/budget-context';
 
 export default function BudgetScreen() {

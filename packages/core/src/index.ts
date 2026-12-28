@@ -1,0 +1,6 @@
+// The shared budget library (ADR-0003). Plain TypeScript: no React, React Native or DOM.
+export * from './budget';
+export * from './dates';
+export * from './rewards';
+export * from './savings';
+export * from './dev-scenarios';

@@ -5,10 +5,14 @@ import { GoalsCard, InvestmentCard, TodayPending } from '@/components/savings-ca
 import { ThemedText } from '@/components/themed-text';
 import { Display, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { dailyBreakdown, formatMoney } from '@/lib/budget';
-import { parseISODate } from '@/lib/dates';
-import { computeRewards } from '@/lib/rewards';
-import { computeSavings, previewSplit } from '@/lib/savings';
+import {
+  computeRewards,
+  computeSavings,
+  dailyBreakdown,
+  formatMoney,
+  parseISODate,
+  previewSplit,
+} from '@budget/core';
 import { useBudget } from '@/state/budget-context';
 
 export default function RewardsScreen() {

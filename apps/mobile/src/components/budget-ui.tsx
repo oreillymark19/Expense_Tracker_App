@@ -17,8 +17,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, Display, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import type { ExpenseChoice } from '@/lib/budget';
-import { formatShortDate } from '@/lib/dates';
+import { type ExpenseChoice, formatShortDate } from '@budget/core';
 import { useBudget } from '@/state/budget-context';
 
 /** Scrollable screen body that clears the status bar and the tab bar. */

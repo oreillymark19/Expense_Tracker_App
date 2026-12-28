@@ -7,13 +7,15 @@ import { ThemedText } from '@/components/themed-text';
 import { Display, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
+  addDays,
+  type Expense,
+  type ExpenseChoice,
   expenseChoiceKey,
   expenseChoices,
+  formatShortDate,
+  isValidISODate,
   parseMoney,
-  type ExpenseChoice,
-  type Expense,
-} from '@/lib/budget';
-import { addDays, formatShortDate, isValidISODate } from '@/lib/dates';
+} from '@budget/core';
 import { useBudget } from '@/state/budget-context';
 
 type Day = 'today' | 'yesterday';

@@ -2,23 +2,25 @@ import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
 import {
-  computeBudget,
-  emptyBudgetData,
-  isActiveGoal,
-  newId,
-  recurringFor,
-  removeRecurringItem,
-  updateRecurring,
+  addDays,
   type BudgetData,
   type BudgetSummary,
+  computeBudget,
+  emptyBudgetData,
+  evenShares,
   type Expense,
   type ExpenseAssignment,
   type Goal,
+  isActiveGoal,
   type LineItem,
+  newId,
+  recurringFor,
   type RecurringLists,
-} from '@/lib/budget';
-import { addDays, todayISO } from '@/lib/dates';
-import { evenShares, rescaleShares } from '@/lib/savings';
+  removeRecurringItem,
+  rescaleShares,
+  todayISO,
+  updateRecurring,
+} from '@budget/core';
 import { loadString, saveString } from '@/lib/storage';
 
 /** Data saved by earlier formats (under older keys) is ignored; there is no migration. */

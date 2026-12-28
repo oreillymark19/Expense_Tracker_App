@@ -8,8 +8,7 @@ import { Button, Card, Screen } from '@/components/budget-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Display, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { formatMoney, formatWholeMoney } from '@/lib/budget';
-import { formatLongDate } from '@/lib/dates';
+import { formatLongDate, formatMoney, formatWholeMoney } from '@budget/core';
 import { useBudget } from '@/state/budget-context';
 
 export default function TodayScreen() {

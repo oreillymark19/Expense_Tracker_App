@@ -1,0 +1,20 @@
+{
+  "name": "@budget/core",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Budget math, dates, rewards and savings shared by the mobile and web apps. Plain TypeScript.",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

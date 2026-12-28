@@ -5,9 +5,17 @@ import { Button, Card, Field, MoneyField, ProgressBar } from '@/components/budge
 import { ThemedText } from '@/components/themed-text';
 import { Display, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { formatMoney, parseMoney, type Goal } from '@/lib/budget';
-import { formatShortDate, isValidISODate, parseISODate } from '@/lib/dates';
-import { INVESTMENT_RATE, type GoalProgress, type Savings } from '@/lib/savings';
+import {
+  formatMoney,
+  formatShortDate,
+  type Goal,
+  type GoalProgress,
+  INVESTMENT_RATE,
+  isValidISODate,
+  parseISODate,
+  parseMoney,
+  type Savings,
+} from '@budget/core';
 import { useBudget } from '@/state/budget-context';
 
 const GOAL_EMOJI = ['✈️', '🚗', '🏠', '🛋️', '📱', '💻', '🎸', '🎁', '💍', '🎓', '🐶', '🌴'];

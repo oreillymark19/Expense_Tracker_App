@@ -80,6 +80,10 @@ An expense drawn from a variable expense's monthly estimate instead of from a da
 An expense that is logged and shown but never counts toward any budget, net or reward: where big one-off purchases, like a flight, go.
 _Avoid_: One-off purchase, not counted
 
+**Tag**:
+A label on an expense, such as "Entertainment" or "Health", used only to filter and analyse spending. An expense can have several tags. A tag never changes any budget, net, reward or saving, and is independent of the expense's kind and of any variable expense it is assigned to.
+_Avoid_: Category
+
 ## Savings
 
 **Investments**:

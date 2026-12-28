@@ -1,6 +1,6 @@
 # Supabase
 
-The backend for syncing the budget (see `docs/adr/0002-budget-syncs-as-one-document.md`). There are two Supabase projects, **dev** and **prod**, and both get the same migrations from `migrations/`.
+The backend for syncing the budget (see `docs/adr/0002-budget-syncs-as-one-document.md`). There is one Supabase project. Development data lives in a separate `+dev` account in the same project, and row-level security keeps it apart from the real budget; development builds only sync with a `+dev` account.
 
 - `budget_documents`: one row per user holding the whole `BudgetData` document, with a `revision` number for the revision-checked save.
 - `expense_tags`: web-only tags, keyed by `(user_id, expense_id, tag)`.
@@ -9,22 +9,22 @@ Row-level security is on for both tables: a signed-in user can only read and wri
 
 ## Applying migrations
 
-Apply each new migration to **dev** first, check it, then to **prod**.
+There is no separate dev project, so a migration goes straight to the real data. Test it locally first: with the Supabase CLI's local stack (`npx supabase start`, needs Docker) or an in-memory Postgres such as PGlite.
 
 ### With the Supabase CLI
 
 ```bash
 npx supabase login
-npx supabase link --project-ref <dev-project-ref>
+npx supabase link --project-ref <project-ref>
 npx supabase db push --dry-run   # shows which migrations would run
 npx supabase db push
 ```
 
-Then repeat `link` and `db push` with the prod project ref. The project ref is in the project's dashboard URL. The CLI records applied migrations in `supabase_migrations.schema_migrations`, so `db push` only runs new ones.
+The project ref is in the project's dashboard URL. The CLI records applied migrations in `supabase_migrations.schema_migrations`, so `db push` only runs new ones.
 
 ### Without the CLI
 
-Open the project's **SQL Editor** in the Supabase dashboard, paste the contents of the migration file and run it. Do this once per migration, in filename order, on each project. Migrations applied this way are not recorded for the CLI, so pick one method per project and stick with it.
+Open the project's **SQL Editor** in the Supabase dashboard, paste the contents of the migration file and run it. Do this once per migration, in filename order. Migrations applied this way are not recorded for the CLI, so pick one method and stick with it.
 
 ## Adding a migration
 

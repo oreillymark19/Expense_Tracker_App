@@ -112,6 +112,19 @@ Tests use Vitest and sit next to the code in `packages/core/src` as `*.test.ts`.
 
 **Releases.** iOS goes out as ad hoc builds (`eas build -p ios --profile preview`, devices registered with `eas device:create`), not TestFlight. JavaScript and asset changes ship over the air with EAS Update (`expo-updates`): `eas update --channel preview --message "..."` from `apps/mobile`. `runtimeVersion` uses the `appVersion` policy, so an update only reaches builds with the same `version` in `app.json`: any native change (a native library, an `app.json` native setting, an SDK upgrade) must bump `version` and ship as a new build, never as an update.
 
+**Over the air or rebuild?** An update replaces only the JavaScript bundle and the assets it imports; the compiled iOS app stays the same. When a change is finished, say which one it needs.
+- **Over the air (`eas update`):**
+  - Any code in `packages/core/src` or `apps/mobile/src`: budget math, screens, components, styles, theme colors, text.
+  - Images and fonts imported or loaded from code (`require(...)`, `useFonts`).
+  - Adding, removing or upgrading a pure-JavaScript npm package.
+  - `extra` in `app.json`.
+- **Rebuild (raise `version` in `app.json`, then `eas build -p ios --profile preview`):**
+  - Adding, removing or upgrading a package with native code. A package has native code if `node_modules/<pkg>` contains an `ios/` folder, a `*.podspec` or `expo-module.config.json`, or if it adds an entry to `plugins`. Most `expo-*` packages do.
+  - Upgrading the Expo SDK or React Native.
+  - Native settings in `app.json`: `name`, `icon`, `ios.icon`, the splash screen, `scheme`, `orientation`, `userInterfaceStyle`, `ios.*` (bundle identifier, permissions, `supportsTablet`, `infoPlist`), `plugins`, `updates` and `runtimeVersion`.
+  - Build profile settings in `eas.json`, such as `channel`.
+- **When unsure, rebuild.** A new build with a higher `version` is always safe. An update that needs native code the installed build doesn't have can crash it on launch.
+
 ## Gotchas
 
 - RN 0.88 types: type a TextInput ref as `ComponentRef<typeof TextInput>` (exported from budget-ui as `TextInputRef`). `StyleSheet.absoluteFillObject` no longer exists; use `StyleSheet.absoluteFill`.

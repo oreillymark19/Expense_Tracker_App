@@ -12,7 +12,7 @@ A daily-budget expense tracker (Expo SDK 58, Expo Router, React 19 with the Reac
 
 npm workspaces (`package-lock.json` at the root; use `npx`), per ADR-0003:
 
-- `packages/core` (`@budget/core`): the budget math (`budget`, `dates`, `rewards`, `savings`, `dev-scenarios`, test fixtures and every test). Plain TypeScript with no React, React Native, Expo or DOM imports: its `tsconfig` has no DOM lib, and `purity.test.ts` fails if a core file imports anything but its own files (tests may also import `vitest` and `node:` built-ins). Everything is re-exported from `src/index.ts`; apps import from `@budget/core`, never from a file path.
+- `packages/core` (`@budget/core`): the budget math (`budget`, `dates`, `rewards`, `savings`, `sync` (the pure sync decision, ADR-0002), `dev-scenarios`, test fixtures and every test). Plain TypeScript with no React, React Native, Expo or DOM imports: its `tsconfig` has no DOM lib, and `purity.test.ts` fails if a core file imports anything but its own files (tests may also import `vitest` and `node:` built-ins). Everything is re-exported from `src/index.ts`; apps import from `@budget/core`, never from a file path.
 - `apps/mobile`: the Expo app. Keeps `storage*.ts`, the context, screens and components. `@/` still points at `apps/mobile/src/`.
 
 Metro needs no config for the workspace: Expo detects it (SDK 52+), and `@budget/core` is consumed as TypeScript source (its `main` is `src/index.ts`), so there is no build step.

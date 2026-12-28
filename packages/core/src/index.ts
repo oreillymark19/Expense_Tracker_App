@@ -6,3 +6,4 @@ export * from './savings';
 export * from './dev-scenarios';
 export * from './actions';
 export * from './backup';
+export * from './stored-data';

@@ -1,7 +1,6 @@
 import { useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import {
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -24,7 +23,7 @@ import { useBudget } from '@/state/budget-context';
 export function Screen({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
-  const top = Platform.OS === 'web' ? Spacing.six + Spacing.four : insets.top + Spacing.three;
+  const top = insets.top + Spacing.three;
 
   return (
     <ScrollView

@@ -9,6 +9,7 @@ import {
   addDays,
   type BudgetData,
   buildScenario,
+  DATA_VERSION,
   daysBetween,
   emptyBudgetData,
   formatLongDate,
@@ -17,11 +18,12 @@ import {
   scenarioAvailable,
   type ScenarioId,
   SCENARIOS,
+  upgradeData,
 } from '@budget/core';
 import { loadString, saveString } from '@/lib/storage';
 import { useBudget } from '@/state/budget-context';
 
-/** Backups made under an older data format (older keys) are ignored. */
+/** The developer tools' copy of the real data, with its data version (none before versioning). */
 const BACKUP_KEY = 'dev-backup-v6';
 
 type Backup = { savedAt: string; data: BudgetData };
@@ -29,7 +31,10 @@ type Backup = { savedAt: string; data: BudgetData };
 function loadBackup(): Backup | null {
   try {
     const raw = loadString(BACKUP_KEY);
-    return raw ? (JSON.parse(raw) as Backup) : null;
+    if (!raw) return null;
+    const saved = JSON.parse(raw);
+    const loaded = upgradeData(saved.data, saved.version ?? 1);
+    return loaded.ok && typeof saved.savedAt === 'string' ? { savedAt: saved.savedAt, data: loaded.data } : null;
   } catch {
     return null;
   }
@@ -49,7 +54,7 @@ export function DevTools() {
 
   const saveBackup = (source: BudgetData) => {
     const next = { savedAt: new Date().toLocaleString(), data: source };
-    saveString(BACKUP_KEY, JSON.stringify(next));
+    saveString(BACKUP_KEY, JSON.stringify({ ...next, version: DATA_VERSION }));
     setBackup(next);
   };
   /** Keeps the user's real data safe the first time a tool overwrites it. */

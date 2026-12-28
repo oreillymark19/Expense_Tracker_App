@@ -17,12 +17,14 @@ import {
   type LineItemKind,
   markGoalCelebrated,
   markMonthCelebrated,
+  parseData,
   purchaseGoal,
   recurringFor,
   type RecurringLists,
   removeExpense,
   removeGoal,
   removeLineItem,
+  serializeData,
   setExpenseAssignment,
   setGoalShare,
   setStartedOn,
@@ -34,20 +36,34 @@ import {
 } from '@budget/core';
 import { loadString, saveString } from '@/lib/storage';
 
-/** Data saved by earlier formats (under older keys) is ignored; there is no migration. */
+/**
+ * The user's data, saved by `serializeData`. Never change this key: a new data shape is a new
+ * `DATA_VERSION` with a migration in core, so data saved by any earlier version keeps loading.
+ */
 const STORAGE_KEY = 'budget-data-v6';
+/**
+ * Saved data that couldn't be read (damaged, or written by a newer version, such as after an
+ * update was rolled back), kept exactly as it was so it is never saved over.
+ */
+const UNREADABLE_KEY = 'budget-data-unreadable-v1';
 /** Developer tools only: days added to the real date. Ignored outside development builds. */
 const DAY_OFFSET_KEY = 'dev-day-offset-v1';
 
 export type { LineItemKind };
 
 function loadData(): BudgetData {
+  let raw: string | null = null;
   try {
-    const raw = loadString(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as BudgetData) : emptyBudgetData(todayISO());
+    raw = loadString(STORAGE_KEY);
   } catch {
-    return emptyBudgetData(todayISO());
+    // Storage itself failed: nothing was read, so there is nothing to keep aside.
   }
+  if (!raw) return emptyBudgetData(todayISO());
+  const loaded = parseData(raw);
+  if (loaded.ok) return loaded.data;
+  // Starting empty saves over STORAGE_KEY, so keep the unreadable copy first.
+  saveString(UNREADABLE_KEY, raw);
+  return emptyBudgetData(todayISO());
 }
 
 function loadDayOffset(): number {
@@ -118,7 +134,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
   const today = dayOffset === 0 ? realToday : addDays(realToday, dayOffset);
 
   useEffect(() => {
-    saveString(STORAGE_KEY, JSON.stringify(data));
+    saveString(STORAGE_KEY, serializeData(data));
   }, [data]);
 
   // Roll over to a new day when the app comes back to the foreground.

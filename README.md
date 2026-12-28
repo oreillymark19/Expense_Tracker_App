@@ -4,7 +4,7 @@ An expense tracker that answers one question: **how much can I spend today?**
 
 You enter your monthly income, your fixed bills and estimates for costs that vary, like groceries. The app turns what's left into a budget for each day of the month. Spend less than a day's budget and the rest rolls over to the days ahead; spend more and the days ahead get a little less. Whatever you don't spend goes, half and half, into investments and the things you're saving up for.
 
-It's built with Expo and React Native, runs on iOS, Android and the web, and keeps all of its data on your device: there are no accounts and no server.
+It's built with Expo and React Native, runs on iOS and Android, and keeps all of its data on your device: there are no accounts and no server.
 
 <table>
   <tr>
@@ -60,7 +60,7 @@ npm install          # from the repo root: installs every workspace
 npm start            # starts Expo in apps/mobile
 ```
 
-Then press `w` to open the web version, or scan the QR code with [Expo Go](https://expo.dev/go) on your phone. Every native module the app uses ships with Expo Go, so no custom build is needed.
+Then scan the QR code with [Expo Go](https://expo.dev/go) on your phone. Every native module the app uses ships with Expo Go, so no custom build is needed.
 
 | Command | Run from | What it does |
 |---|---|---|
@@ -88,7 +88,7 @@ apps/
     src/
       app/            The four tab screens (Expo Router): index (Today), period (Month), rewards, budget
       components/     Shared UI: cards and fields, the Today ring, the add-expense sheet, the tab bars
-      lib/storage*.ts Saving: SQLite key-value storage on phones, localStorage on the web
+      lib/storage.ts  Saving: SQLite key-value storage on the phone
       state/          The one React context holding all data
 packages/
   core/             @budget/core: the budget math, plain TypeScript with no React, React Native or DOM imports

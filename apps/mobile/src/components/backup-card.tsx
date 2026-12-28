@@ -11,7 +11,9 @@ import {
   daysBetween,
   formatShortDate,
   parseBackup,
+  parseData,
   serializeBackup,
+  serializeData,
   summarizeBackup,
 } from '@budget/core';
 import { pickBackupFile, shareBackupFile } from '@/lib/backup-file';
@@ -28,7 +30,9 @@ type Pending = { data: BudgetData; exportedAt: string };
 function loadBeforeImport(): BudgetData | null {
   try {
     const raw = loadString(BEFORE_IMPORT_KEY);
-    return raw ? (JSON.parse(raw) as BudgetData) : null;
+    if (!raw) return null;
+    const loaded = parseData(raw);
+    return loaded.ok ? loaded.data : null;
   } catch {
     return null;
   }
@@ -84,7 +88,7 @@ export function BackupCard() {
 
   const confirmImport = () => {
     if (!pending) return;
-    saveString(BEFORE_IMPORT_KEY, JSON.stringify(data));
+    saveString(BEFORE_IMPORT_KEY, serializeData(data));
     setBeforeImport(data);
     replaceData(pending.data);
     setPending(null);

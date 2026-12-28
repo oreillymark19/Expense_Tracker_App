@@ -28,8 +28,7 @@ npm run typecheck              # npx tsc --noEmit in every workspace
 
 # from apps/mobile (never `npx expo start` at the root: the root has no app, so Metro
 # fails with "Unable to resolve module ../../App" from expo/AppEntry.js)
-npx expo start                 # dev server (press w for web)
-npx expo start --web --port 8099
+npx expo start                 # dev server: scan the QR code with Expo Go
 npx tsc --noEmit               # typecheck the app
 npx expo lint                  # lint
 npx expo install <package>     # add an Expo-related dependency to the app
@@ -84,13 +83,11 @@ Tests use Vitest and sit next to the code in `packages/core/src` as `*.test.ts`.
 - Screens read state through `useBudget()`, which also exposes `summary` (the `computeBudget` result) and `today`.
 - `today` is refreshed whenever the app returns to the foreground and every 60 s, so the day rolls over without a restart.
 - In development, `today` is the real date plus `dayOffset`, persisted under `dev-day-offset-v1`. Outside `__DEV__` the offset is always 0. Anything date-based must use `today` from the context, never `todayISO()` directly.
-- All data is saved as one JSON blob under the key `budget-data-v6`. `loadData` reads it as the current shape, or uses empty defaults when there is none. There are no migrations: data saved under older keys is ignored. Until the app has real users, a shape change can simply move to a new key; after that, old data must keep loading or be migrated.
+- All data is saved as one JSON blob under the key `budget-data-v6`, which never changes. The app has a real user, so data saved by any earlier version must keep loading. The saved form lives in `packages/core/src/stored-data.ts`: `serializeData` writes `{ version: DATA_VERSION, data }`, and `parseData` upgrades older versions through `MIGRATIONS` and checks the shape (a bare `BudgetData` from before versioning reads as version 1). **To change `BudgetData`'s shape, append a migration to `MIGRATIONS`** (never edit or remove one; `DATA_VERSION` follows) and test it with data in the old shape. Never move to a new key. If saved data can't be read (damaged, or from a newer version after an update was rolled back), `loadData` copies it untouched to `budget-data-unreadable-v1` before starting empty, so it is never saved over. Every other saved copy of the data (the backup file, `before-import-v1`, `dev-backup-v6`) carries its data version and goes through the same functions.
 
-**Persistence, `apps/mobile/src/lib/storage.ts` / `storage.web.ts`.**
-- Native: `expo-sqlite/kv-store`, synchronous.
-- Web: `localStorage`. This avoids the WASM and COOP/COEP header setup expo-sqlite needs on web.
-- **Backup files.** The phone is the only copy of the data: there is no server or sync (ADR-0002 is deprecated). The Backup card (`apps/mobile/src/components/backup-card.tsx`, on the Budget tab in every build) exports the whole `BudgetData` as a JSON file and imports one back. The file format lives in `packages/core/src/backup.ts`: `serializeBackup` wraps the data with a `format` marker and `version`, and `parseBackup` rejects anything else, a newer version, or a damaged file. Any change to `BudgetData`'s shape must bump the backup `VERSION` and keep `parseBackup` reading older files, because exported files outlive app versions. File I/O is `apps/mobile/src/lib/backup-file.ts` (`expo-file-system` + `expo-sharing` share sheet, `expo-document-picker`) and `backup-file.web.ts` (download link and browser file picker; the browser never reports a cancelled picker, so don't wait on it). Import saves the previous data under `before-import-v1` for "Undo last import"; the date of the last export is under `last-backup-v1`.
-- `apps/mobile/app.json` sets `web.output: "single"`, because data only exists on the client and server rendering re-mounted screens with empty state.
+**Persistence, `apps/mobile/src/lib/storage.ts`.**
+- `expo-sqlite/kv-store`, synchronous.
+- **Backup files.** The phone is the only copy of the data: there is no server or sync (ADR-0002 is deprecated). The Backup card (`apps/mobile/src/components/backup-card.tsx`, on the Budget tab in every build) exports the whole `BudgetData` as a JSON file and imports one back. The file format lives in `packages/core/src/backup.ts`: `serializeBackup` wraps the data with a `format` marker and its `version` (`DATA_VERSION`), and `parseBackup` upgrades older files with `upgradeData` and rejects anything else, a newer version, or a damaged file. Exported files outlive app versions, so this relies on the migrations above. File I/O is `apps/mobile/src/lib/backup-file.ts` (`expo-file-system` + `expo-sharing` share sheet, `expo-document-picker`). Import saves the previous data under `before-import-v1` for "Undo last import"; the date of the last export is under `last-backup-v1`.
 
 **Navigation.**
 - `apps/mobile/src/app/` has four tab screens:
@@ -98,8 +95,8 @@ Tests use Vitest and sit next to the code in `packages/core/src` as `*.test.ts`.
   - `period` (labelled Month): summary, then each day's expenses, with ‹ › to step back through past months. Past months use their own income, fixed and variable expenses (their month snapshot).
   - `rewards`
   - `budget`
-- Tabs are defined twice: `apps/mobile/src/components/app-tabs.tsx` (NativeTabs, using `sf`/`md` icon props) and `app-tabs.web.tsx` (expo-router/ui headless tabs). Adding or renaming a tab means updating both.
-- The add-expense flow (`apps/mobile/src/components/add-expense-sheet.tsx`) is a React Native `Modal` rather than a router modal route. Passing `expense` puts it in edit mode, opened by tapping an expense on the Month tab; give it a `key` per expense, because its fields are only read from props on mount. NativeTabs nested under a root Stack is undocumented, and this keeps one code path for iOS, Android and web.
+- Tabs are defined in `apps/mobile/src/components/app-tabs.tsx` (NativeTabs, using `sf`/`md` icon props; `md` icons need `expo-symbols`).
+- The add-expense flow (`apps/mobile/src/components/add-expense-sheet.tsx`) is a React Native `Modal` rather than a router modal route. Passing `expense` puts it in edit mode, opened by tapping an expense on the Month tab; give it a `key` per expense, because its fields are only read from props on mount. NativeTabs nested under a root Stack is undocumented, and this keeps one code path for iOS and Android.
 
 **UI.**
 - Shared primitives (`Screen`, `Card`, `Row`, `Field`, `MoneyField`, `Segmented`, `Button`, `ItemRow`) are in `apps/mobile/src/components/budget-ui.tsx`. Text and plain views use `ThemedText` (`type` variant + `themeColor` key into the palette) and `ThemedView` from the template, rather than raw `Text`/`View` with hand-picked colors. Long explanations go in a `Card`'s `info` prop (one string per paragraph), shown in a popup from an ⓘ button by the title, not as text in the card.
@@ -108,7 +105,7 @@ Tests use Vitest and sit next to the code in `packages/core/src` as `*.test.ts`.
 - Titles and money amounts use Bricolage Grotesque (`Display` in theme.ts, loaded with `useFonts` in the root layout). Each weight is its own family: set `fontFamily: Display.x` and no `fontWeight`.
 - Money is formatted by `formatMoney` / `formatWholeMoney` with a hard-coded "$": a currency `Intl` formatter shows "US$" on phones set to non-US regions.
 - `apps/mobile/src/components/budget-ring.tsx` draws the Today chart with `react-native-svg`. Its color goes mint → marigold → coral once less than 50% of today's budget is left. The arc spans the larger of today's budget and `standardToday`; a gap marks where the standard part ends, and past it the arc is tinted green (rolled over, with that part of the fill drawn lighter) or red (taken away by earlier overspending).
-- The ring animates with a small `requestAnimationFrame` tween, **not Reanimated**: Reanimated's `useAnimatedProps` did not update SVG color props on web.
+- The ring animates with a small `requestAnimationFrame` tween, **not Reanimated**: Reanimated's `useAnimatedProps` did not update SVG color props when the app also ran on web.
 
 **Releases.** iOS goes out as ad hoc builds (`eas build -p ios --profile preview`, devices registered with `eas device:create`), not TestFlight. JavaScript and asset changes ship over the air with EAS Update (`expo-updates`): `eas update --channel preview --message "..."` from `apps/mobile`. `runtimeVersion` uses the `appVersion` policy, so an update only reaches builds with the same `version` in `app.json`: any native change (a native library, an `app.json` native setting, an SDK upgrade) must bump `version` and ship as a new build, never as an update.
 
@@ -130,7 +127,8 @@ Tests use Vitest and sit next to the code in `packages/core/src` as `*.test.ts`.
 - RN 0.88 types: type a TextInput ref as `ComponentRef<typeof TextInput>` (exported from budget-ui as `TextInputRef`). `StyleSheet.absoluteFillObject` no longer exists; use `StyleSheet.absoluteFill`.
 - The React Compiler is on, so don't add manual `useMemo`/`useCallback`.
 - Metro started with `CI=1` does not watch files; restart it after edits.
-- All current native dependencies (`expo-sqlite`, `react-native-svg`, `expo-haptics`, `expo-file-system`, `expo-sharing`, `expo-document-picker`) are included in Expo Go, so the app runs there. Adding a library that isn't requires a development build (see AGENTS.md).
+- The app runs only on phones: there is no web build (no `*.web.ts` files, `react-native-web` or `react-dom`). Don't add web-only code paths.
+- All current native dependencies (`expo-sqlite`, `react-native-svg`, `expo-haptics`, `expo-file-system`, `expo-sharing`, `expo-document-picker`, `expo-updates`) are included in Expo Go, so the app runs there. Adding a library that isn't requires a development build (see AGENTS.md).
 
 ## Agent skills
 

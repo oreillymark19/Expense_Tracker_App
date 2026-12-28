@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
-import { Animated, Easing, Modal, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, Modal, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Button } from '@/components/budget-ui';
 import { ThemedText } from '@/components/themed-text';
@@ -139,7 +139,7 @@ function ConfettiPiece({
       duration,
       delay,
       easing: Easing.in(Easing.quad),
-      useNativeDriver: Platform.OS !== 'web',
+      useNativeDriver: true,
     });
     animation.start();
     return () => animation.stop();

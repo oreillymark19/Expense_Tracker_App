@@ -2,13 +2,13 @@
   "expo": {
     "name": "Daily Budget",
     "slug": "daily-budget",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "dailybudget",
     "userInterfaceStyle": "dark",
     "ios": {
-      "icon": "./assets/expo.icon",
+      "icon": "./assets/images/icon.png",
       "bundleIdentifier": "com.markoreilly.dailybudget",
       "supportsTablet": false,
       "config": {
@@ -32,7 +32,7 @@
         {
           "backgroundColor": "#0F0D26",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 160
         }
       ],
       "expo-sqlite",

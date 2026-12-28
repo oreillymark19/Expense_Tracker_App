@@ -94,3 +94,30 @@ create trigger budget_documents_set_updated_at
   before update on public.budget_documents
   for each row
   execute function public.set_updated_at();
+
+-- Every save must move the revision on by exactly one (ADR-0002), so an update
+-- without the `where revision = base` check can't overwrite a newer copy by
+-- reusing or skipping a revision. A deliberate "keep this device's copy" saves
+-- as the server revision + 1, which this allows.
+create function public.enforce_revision_step()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+begin
+  if new.revision <> old.revision + 1 then
+    raise exception 'budget_documents revision must go from % to %, not %',
+      old.revision, old.revision + 1, new.revision
+      using errcode = 'check_violation';
+  end if;
+  return new;
+end;
+$$;
+
+revoke execute on function public.enforce_revision_step() from public, anon, authenticated;
+
+create trigger budget_documents_enforce_revision_step
+  before update on public.budget_documents
+  for each row
+  execute function public.enforce_revision_step();

@@ -8,23 +8,41 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A daily-budget expense tracker (Expo SDK 58, Expo Router, React 19 with the React Compiler enabled). Everything is monthly: the user enters monthly income, fixed expenses and variable expense estimates, and everything is budgeted by calendar month, always from the 1st to the last day, with no other period lengths or start days. The app shows how much can be spent **today**. Money not spent on one day rolls over, shared evenly between the remaining days of the month. Domain terms are defined in `GLOSSARY.md`; code still calls a month a `Period`.
 
+## Layout
+
+npm workspaces (`package-lock.json` at the root; use `npx`), per ADR-0003:
+
+- `packages/core` (`@budget/core`): the budget math (`budget`, `dates`, `rewards`, `savings`, `dev-scenarios`, test fixtures and every test). Plain TypeScript with no React, React Native, Expo or DOM imports: its `tsconfig` has no DOM lib, and `purity.test.ts` fails if a core file imports anything but its own files (tests may also import `vitest` and `node:` built-ins). Everything is re-exported from `src/index.ts`; apps import from `@budget/core`, never from a file path.
+- `apps/mobile`: the Expo app. Keeps `storage*.ts`, the context, screens and components. `@/` still points at `apps/mobile/src/`.
+
+Metro needs no config for the workspace: Expo detects it (SDK 52+), and `@budget/core` is consumed as TypeScript source (its `main` is `src/index.ts`), so there is no build step.
+
 ## Commands
 
-npm project (`package-lock.json`); use `npx`.
-
 ```bash
+# from the repo root
+npm install                    # installs every workspace
+npm test                       # Vitest, single run (runs in packages/core)
+npm run typecheck              # npx tsc --noEmit in every workspace
+
+# from apps/mobile
 npx expo start                 # dev server (press w for web)
 npx expo start --web --port 8099
-npx tsc --noEmit               # typecheck
+npx tsc --noEmit               # typecheck the app
 npx expo lint                  # lint
-npm test                       # Vitest, single run
+npx expo install <package>     # add an Expo-related dependency to the app
+npx expo-doctor                # also catches duplicate React / React Native copies
+
+# from packages/core
+npx vitest                     # watch mode
+npx tsc --noEmit               # typecheck core
 ```
 
-Tests use Vitest and sit next to the code as `*.test.ts`. They go through one seam: the pure budget functions (`computeBudget`, `dailyBreakdown`, `computeRewards`, `computeSavings`), given a `BudgetData` fixture and a `today` date, asserting only on what they return, with expected values worked out by hand. The React context, storage and screens are checked by hand. Everything in `src/lib/` except `storage*.ts` (`budget`, `dates`, `rewards`, `savings`, `dev-scenarios`) is plain TypeScript with no React Native imports, which is what lets Vitest run it without mocks. Keep those files free of RN imports.
+Tests use Vitest and sit next to the code in `packages/core/src` as `*.test.ts`. They go through one seam: the pure budget functions (`computeBudget`, `dailyBreakdown`, `computeRewards`, `computeSavings`), given a `BudgetData` fixture and a `today` date, asserting only on what they return, with expected values worked out by hand. The React context, storage and screens are checked by hand. Core being plain TypeScript is what lets Vitest run it without mocks. Keep it that way: anything that needs React Native or the DOM belongs in an app.
 
 ## Architecture
 
-**Budget math, `src/lib/budget.ts`.** `computeBudget(data, today)` is a pure function and the single source of truth for every number on screen:
+**Budget math, `packages/core/src/budget.ts`.** `computeBudget(data, today)` is a pure function and the single source of truth for every number on screen:
 - Line item `amount`s are per month (a variable expense's is its estimate). `discretionary = income − fixed − variable`, so estimates are set aside from the 1st and every tracked day has the same standard budget.
 - **Recurring amounts are recorded per month (ADR-0001).** Income, fixed expenses and variable expenses (recurring costs that vary, such as groceries, budgeted by a monthly estimate) live in `data.recurring`: month snapshots, oldest first, at most one per month, each with `from` (the 1st of the month it takes effect) and the full `incomes` / `fixedExpenses` / `variableExpenses` lists for that month onward. `recurringFor(data, date)` gives a month's lists: the latest snapshot on or before that month, or the first snapshot for months before it. Items keep their ids across snapshots. Every recurring change must go through `updateRecurring` (the context's `changeLists`, or `removeRecurringItem` for deletions), which replaces the current month's snapshot or adds one copied from the previous lists, so a change applies to the whole current month and every later month, and finished months keep their amounts. A mid-month change still rewrites the earlier days of the current month. Screens read the current month's lists as `recurring` from `useBudget()`.
 - `dailyAllowance = (discretionary − daily spending before today − overruns so far) / days remaining including today`. Spending already in the period automatically lowers or raises later days.
@@ -38,12 +56,12 @@ Tests use Vitest and sit next to the code as `*.test.ts`. They go through one se
 - Each day also gets a `baseline` (its standard budget): its even share of the period's discretionary money, ignoring rollover. Its `net = baseline − spent − overrun (+ underrun on a finished month's last day)` is what the day adds to savings; it is negative when overspending or an overrun takes money back. A period's nets add up to exactly what's left of its spending money, so nothing is counted twice.
 - `rollover = allowance − baseline` is the part of a day's budget carried over from earlier days in the period (negative after overspending or an overrun). `BudgetSummary.standardToday` / `rolledOver` give the same split for today; Today and the Month tab's day cards show it.
 
-**Rewards, `src/lib/rewards.ts`.** `computeRewards` replays every period from `data.startedOn` to today. From that it derives streaks, days under budget and `totalNet`. There is no XP, levels or badges; none of it is stored, so editing or excluding a past expense changes rewards retroactively.
+**Rewards, `packages/core/src/rewards.ts`.** `computeRewards` replays every period from `data.startedOn` to today. From that it derives streaks, days under budget and `totalNet`. There is no XP, levels or badges; none of it is stored, so editing or excluding a past expense changes rewards retroactively.
 - A day counts as "saved" if spending was at or under that day's budget, or nothing was spent.
 - A day can be "saved" (within its rolled-over budget) yet have a negative `net`, because rolled-over money was already counted as saved.
 - Days before `startedOn` count as untracked and never affect rewards.
 
-**Savings, `src/lib/savings.ts`.** `computeSavings(data, rewards.history, today)` replays every finished day, oldest first. Like rewards, nothing is stored.
+**Savings, `packages/core/src/savings.ts`.** `computeSavings(data, rewards.history, today)` replays every finished day, oldest first. Like rewards, nothing is stored.
 - Each day's `net` is applied with `applyNet`. A positive net goes half to investments; the other half is divided between the goals open that day, by that day's shares, scaled if they don't add up to 100. A negative net is taken back the same way: half from investments, half from goals that hold money (not bought ones). Whatever goals can't take or give lands on investments, so totals can go negative.
 - `Goal.share` is the current share. Past days use `data.shareHistory`, dated snapshots that take effect from their `from` day. Every share change in the context (add, remove, buy, set share, split evenly) goes through `updateGoals`, which records today's snapshot, so changing shares never rewrites earlier days. Any new action that changes shares must use it.
 - A goal is open from its `createdOn`, while it is under target, has `share > 0`, and is before its `purchasedOn` and `removedOn`.
@@ -53,38 +71,38 @@ Tests use Vitest and sit next to the code as `*.test.ts`. They go through one se
 - The investment total shown to the user is `periodInvested`: only the current month, starting from $0 each month (the Rewards "This month" card also uses `periodGoals`). Goal balances are not reset; they carry across months. `invested` / `goalFund` stay as all-time figures for the math.
 - Reachability assumes nothing more is spent, so each remaining day adds its full baseline less today's overrun share. `GoalProgress.status` is `unreachable` when a goal can't make its target date at its current share, or can't grow at all; otherwise it is `overdue`, `paused` or `on-track`. The current month's `outOfReach` flag works the same way for the investment target.
 - Savings months are the same calendar months (`getPeriod`), identified by their 1st. Each month's investment target is `INVESTMENT_RATE` (10%) of that month's own income (from its snapshot), reduced for a first month that was only partly tracked.
-- `src/components/savings-celebration.tsx` is mounted in the root layout. It shows confetti and fires an `expo-haptics` success haptic for whatever `nextCelebration` returns: a reached month (current or previous) not in `data.celebratedMonths`, else a finished goal not in `data.celebratedGoals`.
+- `apps/mobile/src/components/savings-celebration.tsx` is mounted in the root layout. It shows confetti and fires an `expo-haptics` success haptic for whatever `nextCelebration` returns: a reached month (current or previous) not in `data.celebratedMonths`, else a finished goal not in `data.celebratedGoals`.
 
-**Dates, `src/lib/dates.ts`.** All dates are local-time `YYYY-MM-DD` strings (`ISODate`), compared with plain string comparison. Use these helpers (`addDays`, `daysBetween`, which is DST-safe, `startOfMonth`, `endOfMonth`) rather than raw `Date` arithmetic.
+**Dates, `packages/core/src/dates.ts`.** All dates are local-time `YYYY-MM-DD` strings (`ISODate`), compared with plain string comparison. Use these helpers (`addDays`, `daysBetween`, which is DST-safe, `startOfMonth`, `endOfMonth`) rather than raw `Date` arithmetic.
 
-**State, `src/state/budget-context.tsx`.**
-- One `BudgetProvider`, mounted in `src/app/_layout.tsx`, holds all data (`BudgetData`: recurring month snapshots, expenses, goals and their history).
+**State, `apps/mobile/src/state/budget-context.tsx`.**
+- One `BudgetProvider`, mounted in `apps/mobile/src/app/_layout.tsx`, holds all data (`BudgetData`: recurring month snapshots, expenses, goals and their history).
 - Screens read state through `useBudget()`, which also exposes `summary` (the `computeBudget` result) and `today`.
 - `today` is refreshed whenever the app returns to the foreground and every 60 s, so the day rolls over without a restart.
 - In development, `today` is the real date plus `dayOffset`, persisted under `dev-day-offset-v1`. Outside `__DEV__` the offset is always 0. Anything date-based must use `today` from the context, never `todayISO()` directly.
 - All data is saved as one JSON blob under the key `budget-data-v6`. `loadData` reads it as the current shape, or uses empty defaults when there is none. There are no migrations: data saved under older keys is ignored. Until the app has real users, a shape change can simply move to a new key; after that, old data must keep loading or be migrated.
 
-**Persistence, `src/lib/storage.ts` / `storage.web.ts`.**
+**Persistence, `apps/mobile/src/lib/storage.ts` / `storage.web.ts`.**
 - Native: `expo-sqlite/kv-store`, synchronous.
 - Web: `localStorage`. This avoids the WASM and COOP/COEP header setup expo-sqlite needs on web.
-- `app.json` sets `web.output: "single"`, because data only exists on the client and server rendering re-mounted screens with empty state.
+- `apps/mobile/app.json` sets `web.output: "single"`, because data only exists on the client and server rendering re-mounted screens with empty state.
 
 **Navigation.**
-- `src/app/` has four tab screens:
+- `apps/mobile/src/app/` has four tab screens:
   - `index` (Today): deliberately minimal, showing only the ring, tomorrow's budget, and the add button.
   - `period` (labelled Month): summary, then each day's expenses, with ‹ › to step back through past months. Past months use their own income, fixed and variable expenses (their month snapshot).
   - `rewards`
   - `budget`
-- Tabs are defined twice: `src/components/app-tabs.tsx` (NativeTabs, using `sf`/`md` icon props) and `app-tabs.web.tsx` (expo-router/ui headless tabs). Adding or renaming a tab means updating both.
-- The add-expense flow (`src/components/add-expense-sheet.tsx`) is a React Native `Modal` rather than a router modal route. Passing `expense` puts it in edit mode, opened by tapping an expense on the Month tab; give it a `key` per expense, because its fields are only read from props on mount. NativeTabs nested under a root Stack is undocumented, and this keeps one code path for iOS, Android and web.
+- Tabs are defined twice: `apps/mobile/src/components/app-tabs.tsx` (NativeTabs, using `sf`/`md` icon props) and `app-tabs.web.tsx` (expo-router/ui headless tabs). Adding or renaming a tab means updating both.
+- The add-expense flow (`apps/mobile/src/components/add-expense-sheet.tsx`) is a React Native `Modal` rather than a router modal route. Passing `expense` puts it in edit mode, opened by tapping an expense on the Month tab; give it a `key` per expense, because its fields are only read from props on mount. NativeTabs nested under a root Stack is undocumented, and this keeps one code path for iOS, Android and web.
 
 **UI.**
-- Shared primitives (`Screen`, `Card`, `Row`, `Field`, `MoneyField`, `Segmented`, `Button`, `ItemRow`) are in `src/components/budget-ui.tsx`. Text and plain views use `ThemedText` (`type` variant + `themeColor` key into the palette) and `ThemedView` from the template, rather than raw `Text`/`View` with hand-picked colors. Long explanations go in a `Card`'s `info` prop (one string per paragraph), shown in a popup from an ⓘ button by the title, not as text in the card.
-- **Developer tools** (`src/components/dev-tools.tsx`) sit at the bottom of the Budget tab when `__DEV__` is true. They can move the date (optionally logging spending on each skipped day), load scenarios from `src/lib/dev-scenarios.ts` (including one with a finished month's overrun and underrun, and one with an income change partway through the history; `dev-scenarios.test.ts` checks they still show those), replay celebrations, and back up or restore data (`dev-backup-v6`; backed up automatically before the first change). `Screen` shows a red banner while the date is simulated.
-- Colors come from `Colors` in `src/constants/theme.ts`, read through `useTheme()`. The app is always dark (`userInterfaceStyle: "dark"`): both schemes point at one "dusk" palette (indigo surfaces; marigold `accent` for actions, mint `positive`, coral `negative`). Keep those three meanings.
+- Shared primitives (`Screen`, `Card`, `Row`, `Field`, `MoneyField`, `Segmented`, `Button`, `ItemRow`) are in `apps/mobile/src/components/budget-ui.tsx`. Text and plain views use `ThemedText` (`type` variant + `themeColor` key into the palette) and `ThemedView` from the template, rather than raw `Text`/`View` with hand-picked colors. Long explanations go in a `Card`'s `info` prop (one string per paragraph), shown in a popup from an ⓘ button by the title, not as text in the card.
+- **Developer tools** (`apps/mobile/src/components/dev-tools.tsx`) sit at the bottom of the Budget tab when `__DEV__` is true. They can move the date (optionally logging spending on each skipped day), load scenarios from `packages/core/src/dev-scenarios.ts` (including one with a finished month's overrun and underrun, and one with an income change partway through the history; `dev-scenarios.test.ts` checks they still show those), replay celebrations, and back up or restore data (`dev-backup-v6`; backed up automatically before the first change). `Screen` shows a red banner while the date is simulated.
+- Colors come from `Colors` in `apps/mobile/src/constants/theme.ts`, read through `useTheme()`. The app is always dark (`userInterfaceStyle: "dark"`): both schemes point at one "dusk" palette (indigo surfaces; marigold `accent` for actions, mint `positive`, coral `negative`). Keep those three meanings.
 - Titles and money amounts use Bricolage Grotesque (`Display` in theme.ts, loaded with `useFonts` in the root layout). Each weight is its own family: set `fontFamily: Display.x` and no `fontWeight`.
 - Money is formatted by `formatMoney` / `formatWholeMoney` with a hard-coded "$": a currency `Intl` formatter shows "US$" on phones set to non-US regions.
-- `src/components/budget-ring.tsx` draws the Today chart with `react-native-svg`. Its color goes mint → marigold → coral once less than 50% of today's budget is left. The arc spans the larger of today's budget and `standardToday`; a gap marks where the standard part ends, and past it the arc is tinted green (rolled over, with that part of the fill drawn lighter) or red (taken away by earlier overspending).
+- `apps/mobile/src/components/budget-ring.tsx` draws the Today chart with `react-native-svg`. Its color goes mint → marigold → coral once less than 50% of today's budget is left. The arc spans the larger of today's budget and `standardToday`; a gap marks where the standard part ends, and past it the arc is tinted green (rolled over, with that part of the fill drawn lighter) or red (taken away by earlier overspending).
 - The ring animates with a small `requestAnimationFrame` tween, **not Reanimated**: Reanimated's `useAnimatedProps` did not update SVG color props on web.
 
 ## Gotchas

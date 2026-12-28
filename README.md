@@ -55,18 +55,19 @@ The Rewards tab also counts your streak of days under budget. Nothing here is st
 You need [Node.js](https://nodejs.org/) and npm.
 
 ```bash
-npm install
+npm install          # from the repo root: installs every workspace
+cd apps/mobile
 npx expo start
 ```
 
 Then press `w` to open the web version, or scan the QR code with [Expo Go](https://expo.dev/go) on your phone. Every native module the app uses ships with Expo Go, so no custom build is needed.
 
-| Command | What it does |
-|---|---|
-| `npx expo start` | Starts the dev server |
-| `npm test` | Runs the tests once (Vitest) |
-| `npx tsc --noEmit` | Typechecks |
-| `npx expo lint` | Lints |
+| Command | Run from | What it does |
+|---|---|---|
+| `npx expo start` | `apps/mobile` | Starts the dev server |
+| `npm test` | repo root | Runs every workspace's tests once (Vitest, in `packages/core`) |
+| `npm run typecheck` | repo root | Typechecks every workspace (`npx tsc --noEmit` in each) |
+| `npx expo lint` | `apps/mobile` | Lints the app |
 
 ### Developer tools
 
@@ -79,21 +80,27 @@ In a development build, the bottom of the Budget tab has developer tools. They c
 
 ## How the code is organised
 
+The repo is a set of npm workspaces:
+
 ```
-src/
-  app/            The four tab screens (Expo Router): index (Today), period (Month), rewards, budget
-  components/     Shared UI: cards and fields, the Today ring, the add-expense sheet, the tab bars
-  lib/            The budget math, plain TypeScript with no React Native imports
-    budget.ts       Months, expense kinds, daily budgets, overruns and underruns
-    savings.ts      How each day's net is split between investments and goals
-    rewards.ts      Streaks and days under budget
-    dates.ts        Date helpers for local YYYY-MM-DD strings
-    storage*.ts     Saving: SQLite key-value storage on phones, localStorage on the web
-  state/          The one React context holding all data
+apps/
+  mobile/           The Expo app
+    src/
+      app/            The four tab screens (Expo Router): index (Today), period (Month), rewards, budget
+      components/     Shared UI: cards and fields, the Today ring, the add-expense sheet, the tab bars
+      lib/storage*.ts Saving: SQLite key-value storage on phones, localStorage on the web
+      state/          The one React context holding all data
+packages/
+  core/             @budget/core: the budget math, plain TypeScript with no React, React Native or DOM imports
+    src/
+      budget.ts       Months, expense kinds, daily budgets, overruns and underruns
+      savings.ts      How each day's net is split between investments and goals
+      rewards.ts      Streaks and days under budget
+      dates.ts        Date helpers for local YYYY-MM-DD strings
 ```
 
-- **The budget math lives in `src/lib` and is pure.** `computeBudget(data, today)` produces every number on screen from your data and today's date, and `dailyBreakdown` replays a month day by day. Screens only display what these return.
-- **Tests go through those pure functions**, using small hand-built data and expected values worked out by hand. They sit next to the code as `*.test.ts`.
-- **All data is one JSON object,** loaded and saved by the context in `src/state/budget-context.tsx`.
+- **The budget math lives in `packages/core` and is pure.** `computeBudget(data, today)` produces every number on screen from your data and today's date, and `dailyBreakdown` replays a month day by day. Screens import these from `@budget/core` and only display what they return.
+- **Tests go through those pure functions**, using small hand-built data and expected values worked out by hand. They sit next to the code in `packages/core/src` as `*.test.ts`. A test there also checks that core imports nothing outside itself.
+- **All data is one JSON object,** loaded and saved by the context in `apps/mobile/src/state/budget-context.tsx`.
 
 [CLAUDE.md](CLAUDE.md) is the detailed architecture guide, covering the rules the math follows, the conventions and the known gotchas. It's written for AI coding agents but works just as well for people. Design decisions are recorded in [docs/adr](docs/adr).

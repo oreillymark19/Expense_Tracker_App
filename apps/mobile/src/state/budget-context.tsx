@@ -68,7 +68,7 @@ type BudgetContextValue = {
   /** Developer tools: days the app's date is moved from the real date (0 = real time). */
   dayOffset: number;
   setDayOffset: (offset: number) => void;
-  /** Developer tools: replaces all data (scenarios, backups). */
+  /** Replaces all data: importing a backup file, and the developer tools' scenarios and backups. */
   replaceData: (data: BudgetData) => void;
   addExpense: (expense: Omit<Expense, 'id'>) => void;
   updateExpense: (id: string, changes: Omit<Expense, 'id'>) => void;

@@ -87,6 +87,7 @@ Tests use Vitest and sit next to the code in `packages/core/src` as `*.test.ts`.
 **Persistence, `apps/mobile/src/lib/storage.ts` / `storage.web.ts`.**
 - Native: `expo-sqlite/kv-store`, synchronous.
 - Web: `localStorage`. This avoids the WASM and COOP/COEP header setup expo-sqlite needs on web.
+- **Backup files.** The phone is the only copy of the data: there is no server or sync (ADR-0002 is deprecated). The Backup card (`apps/mobile/src/components/backup-card.tsx`, on the Budget tab in every build) exports the whole `BudgetData` as a JSON file and imports one back. The file format lives in `packages/core/src/backup.ts`: `serializeBackup` wraps the data with a `format` marker and `version`, and `parseBackup` rejects anything else, a newer version, or a damaged file. Any change to `BudgetData`'s shape must bump the backup `VERSION` and keep `parseBackup` reading older files, because exported files outlive app versions. File I/O is `apps/mobile/src/lib/backup-file.ts` (`expo-file-system` + `expo-sharing` share sheet, `expo-document-picker`) and `backup-file.web.ts` (download link and browser file picker; the browser never reports a cancelled picker, so don't wait on it). Import saves the previous data under `before-import-v1` for "Undo last import"; the date of the last export is under `last-backup-v1`.
 - `apps/mobile/app.json` sets `web.output: "single"`, because data only exists on the client and server rendering re-mounted screens with empty state.
 
 **Navigation.**
@@ -112,7 +113,7 @@ Tests use Vitest and sit next to the code in `packages/core/src` as `*.test.ts`.
 - RN 0.88 types: type a TextInput ref as `ComponentRef<typeof TextInput>` (exported from budget-ui as `TextInputRef`). `StyleSheet.absoluteFillObject` no longer exists; use `StyleSheet.absoluteFill`.
 - The React Compiler is on, so don't add manual `useMemo`/`useCallback`.
 - Metro started with `CI=1` does not watch files; restart it after edits.
-- All current native dependencies (`expo-sqlite`, `react-native-svg`, `expo-haptics`) are included in Expo Go, so the app runs there. Adding a library that isn't requires a development build (see AGENTS.md).
+- All current native dependencies (`expo-sqlite`, `react-native-svg`, `expo-haptics`, `expo-file-system`, `expo-sharing`, `expo-document-picker`) are included in Expo Go, so the app runs there. Adding a library that isn't requires a development build (see AGENTS.md).
 
 ## Agent skills
 

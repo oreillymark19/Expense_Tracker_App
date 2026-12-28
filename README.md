@@ -47,6 +47,7 @@ The Rewards tab also counts your streak of days under budget. Nothing here is st
 
 - **Starting mid-month:** the first month is prorated, so income and expenses are scaled to the days from the day you start tracking.
 - **Changing your income or bills:** a change applies to the current month and every later month. Finished months keep the amounts they had (see [ADR-0001](docs/adr/0001-recurring-amounts-never-rewrite-past-months.md)), so past months on the Month tab show what you actually had at the time.
+- **Backing up:** your data is stored only on your phone. The Backup card on the Budget tab exports everything to one JSON file, which you can save to iCloud Drive or Google Drive, or email to yourself. Importing a backup file replaces all your data, and you can undo it until the next import.
 
 [GLOSSARY.md](GLOSSARY.md) defines each of these terms precisely.
 

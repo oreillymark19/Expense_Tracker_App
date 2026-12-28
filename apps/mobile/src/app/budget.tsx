@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { BackupCard } from '@/components/backup-card';
 import { Button, Card, Field, ItemRow, MoneyField, Row, Screen } from '@/components/budget-ui';
 import { DevTools } from '@/components/dev-tools';
 import { ThemedText } from '@/components/themed-text';
@@ -68,6 +69,8 @@ export default function BudgetScreen() {
         />
         <Row label={`Average per day (${summary.activeDays} days)`} value={formatMoney(summary.baselineDaily)} />
       </Card>
+
+      <BackupCard />
 
       {__DEV__ && <DevTools />}
     </Screen>

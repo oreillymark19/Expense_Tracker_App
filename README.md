@@ -57,15 +57,14 @@ You need [Node.js](https://nodejs.org/) and npm.
 
 ```bash
 npm install          # from the repo root: installs every workspace
-cd apps/mobile
-npx expo start
+npm start            # starts Expo in apps/mobile
 ```
 
 Then press `w` to open the web version, or scan the QR code with [Expo Go](https://expo.dev/go) on your phone. Every native module the app uses ships with Expo Go, so no custom build is needed.
 
 | Command | Run from | What it does |
 |---|---|---|
-| `npx expo start` | `apps/mobile` | Starts the dev server |
+| `npm start` | repo root | Starts the dev server (same as `npx expo start` in `apps/mobile`; add `-- --clear` to reset Metro's cache) |
 | `npm test` | repo root | Runs every workspace's tests once (Vitest, in `packages/core`) |
 | `npm run typecheck` | repo root | Typechecks every workspace (`npx tsc --noEmit` in each) |
 | `npx expo lint` | `apps/mobile` | Lints the app |

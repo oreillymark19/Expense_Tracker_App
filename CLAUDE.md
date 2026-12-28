@@ -22,10 +22,12 @@ Metro needs no config for the workspace: Expo detects it (SDK 52+), and `@budget
 ```bash
 # from the repo root
 npm install                    # installs every workspace
+npm start                      # Expo dev server, run in apps/mobile (npm start -- --clear to reset the cache)
 npm test                       # Vitest, single run (runs in packages/core)
 npm run typecheck              # npx tsc --noEmit in every workspace
 
-# from apps/mobile
+# from apps/mobile (never `npx expo start` at the root: the root has no app, so Metro
+# fails with "Unable to resolve module ../../App" from expo/AppEntry.js)
 npx expo start                 # dev server (press w for web)
 npx expo start --web --port 8099
 npx tsc --noEmit               # typecheck the app

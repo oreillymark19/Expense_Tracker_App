@@ -110,6 +110,8 @@ Tests use Vitest and sit next to the code in `packages/core/src` as `*.test.ts`.
 - `apps/mobile/src/components/budget-ring.tsx` draws the Today chart with `react-native-svg`. Its color goes mint → marigold → coral once less than 50% of today's budget is left. The arc spans the larger of today's budget and `standardToday`; a gap marks where the standard part ends, and past it the arc is tinted green (rolled over, with that part of the fill drawn lighter) or red (taken away by earlier overspending).
 - The ring animates with a small `requestAnimationFrame` tween, **not Reanimated**: Reanimated's `useAnimatedProps` did not update SVG color props on web.
 
+**Releases.** iOS goes out as ad hoc builds (`eas build -p ios --profile preview`, devices registered with `eas device:create`), not TestFlight. JavaScript and asset changes ship over the air with EAS Update (`expo-updates`): `eas update --channel preview --message "..."` from `apps/mobile`. `runtimeVersion` uses the `appVersion` policy, so an update only reaches builds with the same `version` in `app.json`: any native change (a native library, an `app.json` native setting, an SDK upgrade) must bump `version` and ship as a new build, never as an update.
+
 ## Gotchas
 
 - RN 0.88 types: type a TextInput ref as `ComponentRef<typeof TextInput>` (exported from budget-ui as `TextInputRef`). `StyleSheet.absoluteFillObject` no longer exists; use `StyleSheet.absoluteFill`.

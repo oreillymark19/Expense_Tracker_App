@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AddExpenseSheet } from '@/components/add-expense-sheet';
 import { Card, ItemRow, ProgressBar, Row, Screen } from '@/components/budget-ui';
+import { MonthlyChart } from '@/components/monthly-chart';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
@@ -19,6 +20,7 @@ import {
   formatMoney,
   formatShortDate,
   getPeriod,
+  monthlySpending,
   nextPeriod,
   parseISODate,
   periodTotals,
@@ -59,6 +61,7 @@ export default function PayPeriodScreen() {
     .reverse();
 
   const go = (start: string | null) => setViewing(start === summary.period.start ? null : start);
+  const months = monthlySpending(data, today);
 
   return (
     <Screen title="Month" subtitle={isCurrent ? 'Current month' : 'Past month'}>
@@ -79,6 +82,8 @@ export default function PayPeriodScreen() {
           onPress={() => go(nextPeriod(period).start)}
         />
       </View>
+
+      {months.length >= 2 && <MonthlyChart months={months} selected={period.start} onSelect={go} />}
 
       <Card title="Summary">
         {isCurrent && <Row label="Days left (incl. today)" value={String(summary.daysRemaining)} />}

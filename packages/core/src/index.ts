@@ -7,3 +7,5 @@ export * from './dev-scenarios';
 export * from './actions';
 export * from './backup';
 export * from './stored-data';
+export * from './spreadsheet';
+export * from './monthly-spending';

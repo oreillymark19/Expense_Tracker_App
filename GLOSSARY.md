@@ -110,3 +110,16 @@ _Avoid_: Purchased
 **Removed**:
 A goal the user has taken away; its balance moves to other goals or investments, and its history is kept.
 _Avoid_: Deleted
+
+## Your data
+
+**Backup**:
+A file holding all of the user's data, from which everything can be restored. The phone holds the only other copy, so a backup is how the data survives a lost phone.
+_Avoid_: Sync, export (on its own)
+
+**Backup due**:
+The state of having data but no backup made in the last 14 days (or ever).
+
+**Spreadsheet export**:
+A file listing every expense, for reading in a spreadsheet. It cannot restore anything.
+_Avoid_: Backup (for this file), CSV backup

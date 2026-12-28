@@ -10,6 +10,7 @@ import {
   type BudgetSummary,
   computeBudget,
   emptyBudgetData,
+  isBackupDue,
   type Expense,
   type ExpenseAssignment,
   type Goal,
@@ -46,6 +47,8 @@ const STORAGE_KEY = 'budget-data-v6';
  * update was rolled back), kept exactly as it was so it is never saved over.
  */
 const UNREADABLE_KEY = 'budget-data-unreadable-v1';
+/** The app date the last backup file was made. */
+const LAST_BACKUP_KEY = 'last-backup-v1';
 /** Developer tools only: days added to the real date. Ignored outside development builds. */
 const DAY_OFFSET_KEY = 'dev-day-offset-v1';
 
@@ -84,6 +87,16 @@ type BudgetContextValue = {
   /** Developer tools: days the app's date is moved from the real date (0 = real time). */
   dayOffset: number;
   setDayOffset: (offset: number) => void;
+  /** The app date the last backup file was made, or null if there has never been one. */
+  lastBackup: string | null;
+  /** True when a backup is due (`isBackupDue`): shown on the Budget tab and its Backup card. */
+  backupDue: boolean;
+  /** Records that a backup file was just made. */
+  markBackedUp: () => void;
+  /** Saved data the app couldn't read at launch, kept as it was so it can be exported. */
+  unreadableData: string | null;
+  /** Deletes the kept unreadable data, once the user has exported it. */
+  discardUnreadableData: () => void;
   /** Replaces all data: importing a backup file, and the developer tools' scenarios and backups. */
   replaceData: (data: BudgetData) => void;
   addExpense: (expense: Omit<Expense, 'id'>) => void;
@@ -131,6 +144,9 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState(loadData);
   const [realToday, setRealToday] = useState(todayISO);
   const [dayOffset, setDayOffsetState] = useState(loadDayOffset);
+  const [lastBackup, setLastBackup] = useState(() => loadString(LAST_BACKUP_KEY) || null);
+  // Read after `loadData`, which keeps unreadable data under this key.
+  const [unreadableData, setUnreadableData] = useState(() => loadString(UNREADABLE_KEY) || null);
   const today = dayOffset === 0 ? realToday : addDays(realToday, dayOffset);
 
   useEffect(() => {
@@ -162,6 +178,17 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       if (!__DEV__) return;
       setDayOffsetState(offset);
       saveString(DAY_OFFSET_KEY, String(offset));
+    },
+    lastBackup,
+    backupDue: isBackupDue(data, lastBackup, today),
+    markBackedUp: () => {
+      saveString(LAST_BACKUP_KEY, today);
+      setLastBackup(today);
+    },
+    unreadableData,
+    discardUnreadableData: () => {
+      saveString(UNREADABLE_KEY, '');
+      setUnreadableData(null);
     },
     replaceData: (next) => setData(next),
     summary: computeBudget(data, today),

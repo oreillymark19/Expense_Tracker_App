@@ -1,7 +1,7 @@
 // Backup files: the whole `BudgetData` as a JSON file the user exports and can import again.
 // The phone is the only copy of the data, so this is how it survives a lost phone or a reinstall.
 import type { BudgetData } from './budget';
-import type { ISODate } from './dates';
+import { daysBetween, type ISODate } from './dates';
 import { DATA_VERSION, upgradeData } from './stored-data';
 
 const FORMAT = 'daily-budget-backup';
@@ -56,4 +56,24 @@ export function parseBackup(text: string): ParsedBackup {
 
 function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+/** Days without a backup after which one is due. */
+export const BACKUP_DUE_AFTER_DAYS = 14;
+
+/**
+ * A backup is due when there is data to lose (an expense or a recurring item in any month) and
+ * the last backup was `BACKUP_DUE_AFTER_DAYS` or more days ago, or there has never been one.
+ */
+export function isBackupDue(data: BudgetData, lastBackup: ISODate | null, today: ISODate): boolean {
+  const hasData =
+    data.expenses.length > 0 ||
+    data.recurring.some((s) => s.incomes.length + s.fixedExpenses.length + s.variableExpenses.length > 0);
+  if (!hasData) return false;
+  return lastBackup === null || daysBetween(lastBackup, today) >= BACKUP_DUE_AFTER_DAYS;
+}
+
+/** The file name for saved data the app couldn't read, exported so it can be recovered. */
+export function unreadableDataFileName(today: ISODate): string {
+  return `daily-budget-unreadable-data-${today}.json`;
 }

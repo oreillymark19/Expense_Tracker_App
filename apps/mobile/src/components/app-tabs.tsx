@@ -1,10 +1,12 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 
 import { Colors } from '@/constants/theme';
+import { useBudget } from '@/state/budget-context';
 
 const colors = Colors.dark;
 
 export default function AppTabs() {
+  const { backupDue } = useBudget();
   return (
     <NativeTabs
       // No effect on iOS 26+, where the system draws the (glass) tab bar.
@@ -30,6 +32,8 @@ export default function AppTabs() {
       <NativeTabs.Trigger name="budget">
         <NativeTabs.Trigger.Label>Budget</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="slider.horizontal.3" md="tune" />
+        {/* An empty badge shows as a dot: a backup is due (see the Backup card). */}
+        <NativeTabs.Trigger.Badge hidden={!backupDue} />
       </NativeTabs.Trigger>
     </NativeTabs>
   );

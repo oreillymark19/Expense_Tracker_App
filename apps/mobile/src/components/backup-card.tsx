@@ -6,22 +6,24 @@ import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
+  BACKUP_DUE_AFTER_DAYS,
   backupFileName,
   type BudgetData,
   daysBetween,
+  expensesCsv,
   formatShortDate,
   parseBackup,
   parseData,
   serializeBackup,
   serializeData,
+  spreadsheetFileName,
   summarizeBackup,
+  unreadableDataFileName,
 } from '@budget/core';
-import { pickBackupFile, shareBackupFile } from '@/lib/backup-file';
+import { pickBackupFile, shareBackupFile, shareFile } from '@/lib/backup-file';
 import { loadString, saveString } from '@/lib/storage';
 import { useBudget } from '@/state/budget-context';
 
-/** The app date the last backup file was made. */
-const LAST_BACKUP_KEY = 'last-backup-v1';
 /** The data as it was before the last import, so the import can be undone. */
 const BEFORE_IMPORT_KEY = 'before-import-v1';
 
@@ -51,8 +53,9 @@ function describe(data: BudgetData): string {
  */
 export function BackupCard() {
   const theme = useTheme();
-  const { data, today, replaceData } = useBudget();
-  const [lastBackup, setLastBackup] = useState(() => loadString(LAST_BACKUP_KEY) || null);
+  const { data, today, replaceData, lastBackup, backupDue, markBackedUp, unreadableData, discardUnreadableData } =
+    useBudget();
+  const [unreadableExported, setUnreadableExported] = useState(false);
   const [beforeImport, setBeforeImport] = useState(loadBeforeImport);
   const [pending, setPending] = useState<Pending | null>(null);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
@@ -63,16 +66,41 @@ export function BackupCard() {
     setMessage(null);
     try {
       await shareBackupFile(backupFileName(today), serializeBackup(data, new Date().toISOString()));
-      saveString(LAST_BACKUP_KEY, today);
-      setLastBackup(today);
+      markBackedUp();
     } catch (e) {
-      setMessage({ text: `Couldn't make the backup file. ${e instanceof Error ? e.message : ''}`.trim(), error: true });
+      setMessage({ text: `Couldn't make the backup file. ${errorText(e)}`.trim(), error: true });
     } finally {
       setBusy(false);
     }
   };
 
-  // Not marked busy: in a browser, cancelling the file picker never resolves the promise.
+  // Not a backup: it can't restore anything, so it doesn't clear "Backup due".
+  const exportSpreadsheet = async () => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await shareFile(spreadsheetFileName(today), expensesCsv(data), 'csv', 'Export expenses');
+    } catch (e) {
+      setMessage({ text: `Couldn't make the spreadsheet file. ${errorText(e)}`.trim(), error: true });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const exportUnreadable = async () => {
+    if (!unreadableData) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      await shareFile(unreadableDataFileName(today), unreadableData, 'json', 'Save unreadable data');
+      setUnreadableExported(true);
+    } catch (e) {
+      setMessage({ text: `Couldn't make the file. ${errorText(e)}`.trim(), error: true });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const chooseFile = async () => {
     setMessage(null);
     try {
@@ -108,6 +136,9 @@ export function BackupCard() {
     daysSince === null
       ? 'No backup file made yet.'
       : `Last backup file made ${daysSince <= 0 ? 'today' : daysSince === 1 ? 'yesterday' : `${daysSince} days ago`}.`;
+  const dueText = backupDue
+    ? `Backup due: export a backup file and keep it off this phone. ${lastBackupText}`
+    : lastBackupText;
 
   return (
     <Card
@@ -116,12 +147,34 @@ export function BackupCard() {
         'Your budget is stored only on this phone. If you lose the phone or delete the app, it is gone unless you have a backup file.',
         'Export saves all your data to one file. Keep it somewhere off the phone, such as iCloud Drive, Google Drive or an email to yourself.',
         'Import replaces everything in the app with the contents of a backup file. Until your next import, you can undo it.',
+        `A backup is due when you have data and haven't made a backup file in ${BACKUP_DUE_AFTER_DAYS} days. The Budget tab shows a badge until you make one.`,
+        'Export to spreadsheet makes a CSV file of every expense, for Numbers, Excel or Google Sheets. It is not a backup: nothing can be restored from it.',
       ]}>
-      <ThemedText
-        type="small"
-        style={{ color: daysSince === null || daysSince > 30 ? theme.accent : theme.textSecondary }}>
-        {lastBackupText}
+      <ThemedText type={backupDue ? 'smallBold' : 'small'} style={{ color: backupDue ? theme.accent : theme.textSecondary }}>
+        {dueText}
       </ThemedText>
+
+      {unreadableData && (
+        <View style={styles.confirm}>
+          <ThemedText type="smallBold" style={{ color: theme.negative }}>
+            {"Some saved data couldn't be read"}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            When the app last started, its saved data was damaged or came from a newer version of the app, so it started
+            fresh. That data has been kept as it was. Export it and keep the file, so it can be recovered.
+          </ThemedText>
+          <View style={styles.buttons}>
+            <View style={styles.button}>
+              <Button label="Export unreadable data" onPress={exportUnreadable} disabled={busy} />
+            </View>
+            {unreadableExported && (
+              <View style={styles.button}>
+                <Button label="I've saved it, delete it" variant="secondary" onPress={discardUnreadableData} />
+              </View>
+            )}
+          </View>
+        </View>
+      )}
 
       {pending ? (
         <View style={styles.confirm}>
@@ -150,6 +203,11 @@ export function BackupCard() {
         </View>
       )}
 
+      <Button label="Export to spreadsheet" variant="secondary" onPress={exportSpreadsheet} disabled={busy} />
+      <ThemedText type="small" themeColor="textSecondary">
+        {"A CSV file of every expense. It can't restore your data."}
+      </ThemedText>
+
       {message && (
         <ThemedText type="small" style={{ color: message.error ? theme.negative : theme.positive }}>
           {message.text}
@@ -175,3 +233,7 @@ const styles = StyleSheet.create({
     flexBasis: 140,
   },
 });
+
+function errorText(e: unknown): string {
+  return e instanceof Error ? e.message : '';
+}

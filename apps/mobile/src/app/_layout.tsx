@@ -9,11 +9,15 @@ import * as SplashScreen from 'expo-splash-screen';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import AppTabs from '@/components/app-tabs';
+import { ErrorScreen } from '@/components/error-screen';
 import { SavingsCelebration } from '@/components/savings-celebration';
 import { Colors } from '@/constants/theme';
 import { BudgetProvider } from '@/state/budget-context';
 
 SplashScreen.preventAutoHideAsync();
+
+/** Catches a crash anywhere in the app, this layout and `BudgetProvider` included. */
+export { ErrorScreen as ErrorBoundary };
 
 const colors = Colors.dark;
 const navigationTheme = {

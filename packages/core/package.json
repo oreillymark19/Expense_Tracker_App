@@ -2,7 +2,7 @@
   "name": "@budget/core",
   "version": "1.0.0",
   "private": true,
-  "description": "Budget math, dates, rewards and savings shared by the mobile and web apps. Plain TypeScript.",
+  "description": "Budget math, dates, rewards and savings for the Expo app, kept free of React Native. Plain TypeScript.",
   "main": "src/index.ts",
   "types": "src/index.ts",
   "exports": {

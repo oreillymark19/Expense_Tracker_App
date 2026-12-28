@@ -1,5 +1,5 @@
 // Every change to `BudgetData`, as a plain function `(data, today, ...args) => BudgetData`.
-// The Expo and web apps both apply these, so the rules they hold stay in one place.
+// The app only applies these, so the rules they hold stay in one tested place.
 import {
   type BudgetData,
   type Expense,

@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-// ADR-0003: core is plain TypeScript shared by the Expo and web apps, so it may not
+// ADR-0003: core is plain TypeScript, kept apart from the Expo app, so it may not
 // import React, React Native, Expo or anything else. Library files import only each
 // other; tests may also import vitest (and node built-ins, for this check).
 const SRC = __dirname;
